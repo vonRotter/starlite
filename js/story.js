@@ -68,7 +68,7 @@ const MISSIONS = [
         objectives: [
           { type: 'build', what: 'kaserne', text: 'Bygg en Kaserne', hint: 'Klikk på en byggebot. Trykk på Kaserne-knappen nede til høyre. Klikk så på bakken der den skal stå, så går byggeboten dit.' },
           { type: 'train', what: 'malersoldat', count: 4, text: 'Lag 4 malersoldater', hint: 'Klikk på Kasernen og trykk på Malersoldat-knappen fire ganger.' },
-          { type: 'destroyAll', text: 'Mal over Støvdott-leiren', hint: 'Trykk på «Alle soldater» (F2). Høyreklikk så på den grå fabrikken langt til høyre.' },
+          { type: 'destroyAll', text: 'Mal over Støvdott-leiren', hint: 'Trykk på «Alle soldater» (F2). Høyreklikk så på den grå fabrikken langt til høyre. Mister du soldater, lag flere i Kasernen.' },
         ],
         onStart(g) {
           const camp = g.spawnBuildingNear(1, 'taakefabrikk', 36, 14);

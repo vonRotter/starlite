@@ -268,7 +268,7 @@ class Game {
   busy(u) { return u.state !== 'idle' || u.orders.length > 0; }
 
   runOrder(u, o) {
-    u.res = null; u.anchor = null; u.site = null;
+    u.res = null; u.anchor = null; u.site = null; u.resume = null;
     if (o.kind === 'attack') {
       if (o.target.dead) { this.nextOrder(u); return; }
       u.target = o.target; u.state = 'attack'; u.amGoal = null; u.path = null;
@@ -653,6 +653,11 @@ class Game {
     const d = u.def, t = u.target;
     if (!t || t.dead || !this.canHit(d, t)) {
       u.target = null;
+      // A building we were sent to, left for a fighter that came at us: back to it.
+      if (u.resume) {
+        const r = u.resume; u.resume = null;
+        if (!r.dead && this.canHit(d, r)) { u.target = r; return; }
+      }
       // Look for something else nearby before giving up.
       const nt = this.findTarget(u, d.sight);
       if (nt && (u.amGoal || u.anchor)) { u.target = nt; return; }
@@ -661,6 +666,13 @@ class Game {
         const a = u.anchor; u.anchor = null; u.state = 'move'; u.attackMove = false; u.goal = a; this.setPath(u, a);
       } else { u.anchor = null; this.nextOrder(u); }
       return;
+    }
+    // Sent at a building, units first deal with enemy fighters that come close (children send their army at the
+    // building, as the tutorial says, and should not lose it to the guards while they shoot at a wall).
+    if (t.kind === 'building' && !u.hold && this.time >= (u.nextGuardScan || 0)) {
+      u.nextGuardScan = this.time + 0.4;
+      const near = this.findTarget(u, d.range + 40);
+      if (near && near.kind === 'unit' && near.def.dmg) { u.resume = t; u.target = near; return; }
     }
     const inRange = this.edgeDist(u, t) <= d.range;
     if (!inRange && u.hold) { u.target = null; u.state = 'idle'; u.path = null; return; }

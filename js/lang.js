@@ -294,7 +294,7 @@ const EN = {
   'Lag 4 malersoldater': 'Make 4 Paint Soldiers',
   'Klikk på Kasernen og trykk på Malersoldat-knappen fire ganger.': 'Click the Barracks and press the Paint Soldier button four times.',
   'Mal over Støvdott-leiren': 'Paint over the Dust Bunny camp',
-  'Trykk på «Alle soldater» (F2). Høyreklikk så på den grå fabrikken langt til høyre.': 'Press "All soldiers" (F2). Then right-click the grey factory far to the right.',
+  'Trykk på «Alle soldater» (F2). Høyreklikk så på den grå fabrikken langt til høyre. Mister du soldater, lag flere i Kasernen.': 'Press "All soldiers" (F2). Then right-click the grey factory far to the right. If you lose soldiers, make more in the Barracks.',
   // ---- mission 2
   'Summing i skogen': 'Buzzing in the Forest', 'Hjelp Summerne': 'Help the Buzzers',
   'Hør! Det summer inne i skogen.': 'Listen! Something is buzzing in the forest.',
