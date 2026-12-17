@@ -87,7 +87,7 @@ const MISSIONS = [
       { who: 'stella', text: 'Hør! Det summer inne i skogen.' },
       { who: 'bolt', text: 'Det er Summerne! Men de er helt grå. Og se på de sinte øyenbrynene! Bip!' },
       { who: 'stella', text: 'Gråskodda har gjort dem grinete. Hvis vi maler basen deres fargerik igjen, blir de glade.' },
-      { who: 'bolt', text: 'Tips: Rullebiler maler veien. På din egen farge går alle fortere!' },
+      { who: 'bolt', text: 'Tips: Flere byggeboter samler flere krystaller. Og rullebiler maler veien. På din egen farge går alle fortere!' },
     ],
     outro: [
       { who: 'summa', text: 'Summ summ ... Å! Hvor er jeg? Alt var så grått og trist.' },
@@ -100,10 +100,13 @@ const MISSIONS = [
         map: { w, h, seed: 202, theme: 'skog', bases: [{ tx: 4, ty: 4 }, { tx: w - 8, ty: h - 8 }], expansions: expansionSpots(w, h, [{ tx: 4, ty: 4 }, { tx: w - 8, ty: h - 8 }]) },
         teams: [
           { faction: 'stjerne', color: 'orange', isPlayer: true, start: { tx: 4, ty: 4 }, crystals: 150 },
-          { faction: 'summ', color: 'grey', gloom: true, name: 'Grå Summere', start: { tx: w - 8, ty: h - 8 }, ai: 'lett' },
+          { faction: 'summ', color: 'grey', gloom: true, name: 'Grå Summere', start: { tx: w - 8, ty: h - 8 }, ai: 'supersnill' },
         ],
         aiOpts: { 1: { firstAttack: 210, wave: 4, maxBases: 1, research: false } },
-        objectives: [{ type: 'destroyAll', text: 'Mal over hele Summ-basen', hint: 'Bygg et Verksted for å lage rullebiler og ballongflyere.' }],
+        objectives: [
+          { type: 'train', what: 'byggebot', count: 7, text: 'Lag flere byggeboter', hint: 'Klikk på Stjernestasjonen og trykk på Byggebot-knappen. Flere byggeboter samler flere krystaller.' },
+          { type: 'destroyAll', text: 'Mal over hele Summ-basen', hint: 'Bygg et Verksted for å lage rullebiler og ballongflyere. Kommer fiender til basen din, send soldatene dit.' },
+        ],
       };
     },
   },
@@ -227,7 +230,7 @@ const MISSIONS = [
           { faction: 'graa', color: 'grey', name: 'Gråskodda', start: { tx: w - 9, ty: Math.floor(h / 2) - 2 }, ai: 'middels' },
         ],
         aiOpts: { 1: { targetTeam: 2, firstAttack: 200, wave: 6 }, 2: { firstAttack: 200, wave: 5, maxBases: 1, research: false } },
-        objectives: [{ type: 'destroyAll', text: 'Mal Skyslottet fargerikt', hint: 'Lag mange soldater, og angrip sammen med Summerne.' }],
+        objectives: [{ type: 'destroyAll', text: 'Mal Skyslottet fargerikt', hint: 'Bygg en Kaserne til, og lag mange soldater før dere angriper. Angrip sammen med Summerne.' }],
         onStart(g) {
           const cx = w - 9, cy = Math.floor(h / 2) - 2;
           g.spawnBuildingNear(2, 'graataarn', cx - 5, cy - 4);

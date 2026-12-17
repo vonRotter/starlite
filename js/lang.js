@@ -300,13 +300,15 @@ const EN = {
   'Hør! Det summer inne i skogen.': 'Listen! Something is buzzing in the forest.',
   'Det er Summerne! Men de er helt grå. Og se på de sinte øyenbrynene! Bip!': 'It is the Buzzers! But they are all grey. And look at those angry eyebrows! Beep!',
   'Gråskodda har gjort dem grinete. Hvis vi maler basen deres fargerik igjen, blir de glade.': 'Greyfog has made them grumpy. If we paint their base colourful again, they will be happy.',
-  'Tips: Rullebiler maler veien. På din egen farge går alle fortere!': 'Tip: Roller Cars paint the road. On your own colour everyone walks faster!',
+  'Tips: Flere byggeboter samler flere krystaller. Og rullebiler maler veien. På din egen farge går alle fortere!': 'Tip: More Buildbots gather more crystals. And Roller Cars paint the road. On your own colour everyone walks faster!',
+  'Lag flere byggeboter': 'Make more Buildbots',
+  'Klikk på Stjernestasjonen og trykk på Byggebot-knappen. Flere byggeboter samler flere krystaller.': 'Click the Star Station and press the Buildbot button. More Buildbots gather more crystals.',
   'Summ summ ... Å! Hvor er jeg? Alt var så grått og trist.': 'Buzz buzz ... Oh! Where am I? Everything was so grey and sad.',
   'Gråskodda fanget deg. Men nå er du deg selv igjen!': 'Greyfog caught you. But now you are yourself again!',
   'Tusen takk! Jeg er Dronning Summa. Gråskodda fløy videre til Krystallgrotta. Summerne vil hjelpe!': 'Thank you so much! I am Queen Summa. Greyfog flew on to the Crystal Cave. The Buzzers want to help!',
   'Grå Summere': 'Grey Buzzers',
   'Mal over hele Summ-basen': 'Paint over the whole Buzzer base',
-  'Bygg et Verksted for å lage rullebiler og ballongflyere.': 'Build a Workshop to make Roller Cars and Balloon Flyers.',
+  'Bygg et Verksted for å lage rullebiler og ballongflyere. Kommer fiender til basen din, send soldatene dit.': 'Build a Workshop to make Roller Cars and Balloon Flyers. If enemies come to your base, send your soldiers there.',
   // ---- mission 3
   'Nå styrer du Summerne': 'Now you lead the Buzzers',
   'Summ summ! Nå er det vår tur. Du skal styre Summerne!': 'Buzz buzz! Now it is our turn. You will lead the Buzzers!',
@@ -347,7 +349,7 @@ const EN = {
   'Og slik ble Glimra fargerik igjen. Stjernevennene, Summerne, Krystallvokterne og Regnbueskya ble de beste vennene i hele galaksen.': 'And so Glimra became colourful again. The Star Friends, the Buzzers, the Crystal Keepers, and Rainbow Cloud became the best friends in the whole galaxy.',
   'SLUTT. Takk for at du spilte!': 'THE END. Thank you for playing!',
   'Mal Skyslottet fargerikt': 'Paint the Cloud Castle colourful',
-  'Lag mange soldater, og angrip sammen med Summerne.': 'Make many soldiers, and attack together with the Buzzers.',
+  'Bygg en Kaserne til, og lag mange soldater før dere angriper. Angrip sammen med Summerne.': 'Build another Barracks, and make many soldiers before you attack. Attack together with the Buzzers.',
 };
 
 /** Renames the game's data to the language (once, at start). Norwegian needs nothing. */
