@@ -2,10 +2,14 @@
 // App controller: screens, dialogue, the main loop and campaign progress.
 
 const STEP = 1 / 30;
-const SPEEDS = [{ name: 'Rolig', v: 0.75 }, { name: 'Normal', v: 1 }, { name: 'Rask', v: 1.4 }];
+const SPEEDS = [{ name: TR('Rolig'), v: 0.75 }, { name: TR('Normal'), v: 1 }, { name: TR('Rask'), v: 1.4 }];
 
 const App = {
   init() {
+    // the page's own words (index.html), in the language (js/lang.js)
+    document.documentElement.lang = LANG === 'en' ? 'en' : 'nb';
+    document.querySelectorAll('[data-tr]').forEach((el) => { el.textContent = TR(el.textContent.trim()); });
+    document.querySelectorAll('[data-tr-title]').forEach((el) => { el.title = TR(el.title); });
     this.canvas = document.getElementById('world');
     const mm = document.getElementById('minimap');
     // The 3D renderer needs WebGL and a served page (ES modules); ?2d forces the flat renderer.
@@ -132,24 +136,25 @@ const App = {
     const letters = 'STARLITE'.split('').map((c) => `<span>${c}</span>`).join('');
     this.show('screen-menu', `
       <div class="logo-wrap">${this.splatSVG('#ff3da5', 7)}<div class="logo">${letters}</div>
-        <div class="subtitle">Mal verden fargerik igjen!</div></div>
+        <div class="subtitle">${TR('Mal verden fargerik igjen!')}</div></div>
       <div class="menu-buttons">
-        <button class="btn big pink" id="m-story">Historie</button>
-        <button class="btn big" id="m-free">Fri lek</button>
-        <button class="btn big blue" id="m-howto">Slik spiller du</button>
+        <button class="btn big pink" id="m-story">${TR('Historie')}</button>
+        <button class="btn big" id="m-free">${TR('Fri lek')}</button>
+        <button class="btn big blue" id="m-howto">${TR('Slik spiller du')}</button>
       </div>
       <div class="menu-footer">
         <button class="btn small white" id="m-sfx"></button>
         <button class="btn small white" id="m-music"></button>
         <button class="btn small white" id="m-speak"></button>
         <button class="btn small white" id="m-controls"></button>
+        <button class="btn small white" id="m-lang">${LANG === 'en' ? 'Språk: norsk' : 'Language: English'}</button>
       </div>
-      <div class="credits">Et fargerikt strategispill for barn. Bygg, samle krystaller og mal planeten Glimra fargerik!</div>`);
+      <div class="credits">${TR('Et fargerikt strategispill for barn. Bygg, samle krystaller og mal planeten Glimra fargerik!')}</div>`);
     const upd = () => {
-      document.getElementById('m-sfx').textContent = 'Lyder: ' + (Sound.state.sfx ? 'på' : 'av');
-      document.getElementById('m-music').textContent = 'Musikk: ' + (Sound.state.music ? 'på' : 'av');
-      document.getElementById('m-speak').textContent = 'Les høyt: ' + (Sound.state.speak ? 'på' : 'av');
-      document.getElementById('m-controls').textContent = 'Styring: ' + this.controlsName();
+      document.getElementById('m-sfx').textContent = TR('Lyder: {v}', { v: onOff(Sound.state.sfx) });
+      document.getElementById('m-music').textContent = TR('Musikk: {v}', { v: onOff(Sound.state.music) });
+      document.getElementById('m-speak').textContent = TR('Les høyt: {v}', { v: onOff(Sound.state.speak) });
+      document.getElementById('m-controls').textContent = TR('Styring: {v}', { v: this.controlsName() });
     };
     upd();
     this.on('m-story', () => this.showCampaign());
@@ -157,11 +162,13 @@ const App = {
     this.on('m-howto', () => this.showHowto());
     this.on('m-sfx', () => { Sound.set('sfx', !Sound.state.sfx); upd(); });
     this.on('m-music', () => { Sound.set('music', !Sound.state.music); if (Sound.state.music) Sound.startMusic(); upd(); });
-    this.on('m-speak', () => { Sound.set('speak', !Sound.state.speak); upd(); if (Sound.state.speak) Sound.speak('Jeg leser høyt for deg.'); });
+    this.on('m-speak', () => { Sound.set('speak', !Sound.state.speak); upd(); if (Sound.state.speak) Sound.speak(TR('Jeg leser høyt for deg.')); });
     this.on('m-controls', () => { this.toggleControls(); upd(); });
+    // the button names the other language, in that language
+    this.on('m-lang', () => setLang(LANG === 'en' ? 'no' : 'en'));
   },
 
-  controlsName() { return this.controls === 'sc' ? 'StarCraft' : 'Enkel'; },
+  controlsName() { return this.controls === 'sc' ? 'StarCraft' : TR('Enkel'); },
   toggleControls() {
     this.controls = this.controls === 'sc' ? 'enkel' : 'sc';
     this.input.sc = this.controls === 'sc';
@@ -178,10 +185,10 @@ const App = {
       const [k, t, c] = icons[i];
       return `<button class="mission ${locked ? 'locked' : ''} ${done ? 'done' : ''}" data-m="${i}" ${locked ? 'disabled' : ''}>
         <span class="num">${m.id}</span><img src="${Art.icon(k, t, c, 160)}" alt="">
-        <h3>${m.title}</h3><p>${locked ? 'Klar dette først: ' + MISSIONS[i - 1].title : m.subtitle}</p></button>`;
+        <h3>${m.title}</h3><p>${locked ? TR('Klar dette først: {m}', { m: MISSIONS[i - 1].title }) : m.subtitle}</p></button>`;
     }).join('');
-    this.show('screen-campaign', `<h2>Historien om Glimra</h2><div class="missions">${cards}</div>
-      <div class="row-buttons"><button class="btn white" id="c-prologue">Se starten av historien</button><button class="btn white" id="c-back">Tilbake</button></div>`);
+    this.show('screen-campaign', `<h2>${TR('Historien om Glimra')}</h2><div class="missions">${cards}</div>
+      <div class="row-buttons"><button class="btn white" id="c-prologue">${TR('Se starten av historien')}</button><button class="btn white" id="c-back">${TR('Tilbake')}</button></div>`);
     document.querySelectorAll('[data-m]').forEach((b) => b.addEventListener('click', () => {
       if (b.disabled) return;
       Sound.play('click');
@@ -193,8 +200,8 @@ const App = {
 
   showHowto() {
     const P = 'orange';
-    const tip = (title, text, img) => `<div class="tip">${img ? `<img src="${img}" alt="">` : ''}<h4>${title}</h4><p>${text}</p></div>`;
-    this.show('screen-howto', `<h2>Slik spiller du</h2><div class="panel"><div class="howto">
+    const tip = (title, text, img) => `<div class="tip">${img ? `<img src="${img}" alt="">` : ''}<h4>${TR(title)}</h4><p>${TR(text)}</p></div>`;
+    this.show('screen-howto', `<h2>${TR('Slik spiller du')}</h2><div class="panel"><div class="howto">
       ${tip('1. Velg', 'Klikk på en soldat for å velge den. Dra en firkant rundt mange soldater for å velge alle sammen.', Art.icon('unit', 'malersoldat', P, 64))}
       ${tip('2. Gå og mal', 'Høyreklikk på bakken for å gå dit, eller på en fiende for å angripe. Trykk Q og klikk for å slåss med alt på veien.', Art.icon('unit', 'rullebil', P, 64))}
       ${tip('3. Samle krystaller', 'Byggerne samler krystaller av seg selv. Krystaller bruker du til å bygge hus og lage soldater.', Art.icon('unit', 'byggebot', P, 64))}
@@ -204,14 +211,14 @@ const App = {
       ${tip('7. Maling', 'Alt du treffer blir malt i din farge. På din egen farge går du fortere!', Art.icon('unit', 'ballongflyer', P, 64))}
       ${tip('8. Vinn', 'Mal over alle bygningene til fienden. Da blir de glade og fargerike igjen!', Art.icon('building', 'skyslottet', 'grey', 64))}
       </div>
-      <div class="keys"><b>Alltid:</b> <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> eller piltaster flytter kartet · musehjulet zoomer ·
+      <div class="keys">${LANG === 'en' ? TR('HOWTO_KEYS') : `<b>Alltid:</b> <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> eller piltaster flytter kartet · musehjulet zoomer ·
       <kbd>Mellomrom</kbd> til basene dine · <kbd>F1</kbd> ledig bygger · <kbd>F2</kbd> alle soldater · <kbd>Esc</kbd> avbryt · <kbd>P</kbd> pause.<br>
       <b>StarCraft-styring:</b> venstreklikk velger · høyreklikk går, angriper og samler · <kbd>Q</kbd> angrip-gå · <kbd>X</kbd> stopp ·
       <kbd>H</kbd> hold posisjon · <kbd>Shift</kbd> legger ordre i kø · <kbd>Ctrl</kbd>+<kbd>1</kbd>–<kbd>9</kbd> lagrer gruppe, <kbd>1</kbd>–<kbd>9</kbd> velger den ·
       bokstaven på hver knapp er snarveien.<br>
       <b>Enkel styring:</b> klikk på bakken for å gå og slåss · høyreklikk går uten å slåss · <kbd>1</kbd>–<kbd>9</kbd> trykker knappene.<br>
-      Du bytter styring i menyen eller i pausen. På nettbrett: dra med én finger for å flytte kartet.</div></div>
-      <div class="row-buttons"><button class="btn white" id="h-back">Tilbake</button></div>`);
+      Du bytter styring i menyen eller i pausen. På nettbrett: dra med én finger for å flytte kartet.`}</div></div>
+      <div class="row-buttons"><button class="btn white" id="h-back">${TR('Tilbake')}</button></div>`);
     this.on('h-back', () => this.showMenu());
   },
 
@@ -227,15 +234,15 @@ const App = {
           <span>${f.name}<small>${f.desc} ${f.trait}</small></span></button>`;
       };
       const opt = (key, v, label, extra = '') => `<button class="choice ${s[key] === v ? 'sel' : ''}" data-k="${key}" data-v="${v}">${extra}${label}</button>`;
-      const html = `<h2>Fri lek</h2><div class="panel setup">
-        <div><h4>Velg ditt folk</h4><div class="choices">${['stjerne', 'summ', 'krystall'].map((id) => fac(id, s.faction === id, 'faction')).join('')}</div></div>
-        <div><h4>Velg farge</h4><div class="choices">${PLAYER_COLORS.map((c) => `<span class="swatch ${s.color === c ? 'sel' : ''}" data-k="color" data-v="${c}" title="${COLORS[c].name}" style="background:${COLORS[c].main}"></span>`).join('')}</div></div>
-        <div><h4>Motstander</h4><div class="choices">${opt('enemy', 'random', 'Tilfeldig')}${['stjerne', 'summ', 'krystall', 'graa'].map((id) => opt('enemy', id, FACTIONS[id].name)).join('')}</div></div>
-        <div><h4>Hjelper (en venn som spiller på ditt lag)</h4><div class="choices">${opt('helper', 'none', 'Ingen')}${['stjerne', 'summ', 'krystall'].map((id) => opt('helper', id, FACTIONS[id].name)).join('')}</div></div>
-        <div><h4>Hvor vanskelig?</h4><div class="choices">${Object.entries(DIFFICULTIES).map(([k, d]) => opt('difficulty', k, `${d.name}<small>${d.desc}</small>`)).join('')}</div></div>
-        <div><h4>Kart</h4><div class="choices">${MAP_CHOICES.map((t) => opt('theme', t, THEMES[t].name)).join('')}</div></div>
+      const html = `<h2>${TR('Fri lek')}</h2><div class="panel setup">
+        <div><h4>${TR('Velg ditt folk')}</h4><div class="choices">${['stjerne', 'summ', 'krystall'].map((id) => fac(id, s.faction === id, 'faction')).join('')}</div></div>
+        <div><h4>${TR('Velg farge')}</h4><div class="choices">${PLAYER_COLORS.map((c) => `<span class="swatch ${s.color === c ? 'sel' : ''}" data-k="color" data-v="${c}" title="${COLORS[c].name}" style="background:${COLORS[c].main}"></span>`).join('')}</div></div>
+        <div><h4>${TR('Motstander')}</h4><div class="choices">${opt('enemy', 'random', TR('Tilfeldig'))}${['stjerne', 'summ', 'krystall', 'graa'].map((id) => opt('enemy', id, FACTIONS[id].name)).join('')}</div></div>
+        <div><h4>${TR('Hjelper (en venn som spiller på ditt lag)')}</h4><div class="choices">${opt('helper', 'none', TR('Ingen'))}${['stjerne', 'summ', 'krystall'].map((id) => opt('helper', id, FACTIONS[id].name)).join('')}</div></div>
+        <div><h4>${TR('Hvor vanskelig?')}</h4><div class="choices">${Object.entries(DIFFICULTIES).map(([k, d]) => opt('difficulty', k, `${d.name}<small>${d.desc}</small>`)).join('')}</div></div>
+        <div><h4>${TR('Kart')}</h4><div class="choices">${MAP_CHOICES.map((t) => opt('theme', t, THEMES[t].name)).join('')}</div></div>
         </div>
-        <div class="row-buttons"><button class="btn white" id="s-back">Tilbake</button><button class="btn big pink" id="s-start">Start!</button></div>`;
+        <div class="row-buttons"><button class="btn white" id="s-back">${TR('Tilbake')}</button><button class="btn big pink" id="s-start">${TR('Start!')}</button></div>`;
       this.show('screen-skirmish', html);
       document.querySelectorAll('#screen-skirmish [data-k]').forEach((el) => el.addEventListener('click', () => {
         s[el.dataset.k] = el.dataset.v; Sound.play('click'); render();
@@ -296,7 +303,7 @@ const App = {
     g.onObjective = (o) => {
       if (!o) return;
       Sound.play('done');
-      this.hud.toast(`Bra jobbet! «${o.text || 'Oppdrag'}» er klart.`, 'good');
+      this.hud.toast(TR('Bra jobbet! «{o}» er klart.', { o: o.text || TR('Oppdrag') }), 'good');
       const next = g.objectives.find((x) => !x.done);
       if (next && next.hint) setTimeout(() => this.hud.toast(next.hint), 1200);
     };
@@ -325,12 +332,12 @@ const App = {
     this.input.detach();
     const render = () => {
       this.show('screen-pause', `<h2>Pause</h2><div class="menu-buttons">
-        <button class="btn big" id="p-resume">Fortsett</button>
-        <button class="btn white" id="p-speed">Fart: ${SPEEDS[this.speedIdx].name}</button>
-        <button class="btn white" id="p-music">Musikk: ${Sound.state.music ? 'på' : 'av'}</button>
-        <button class="btn white" id="p-controls">Styring: ${this.controlsName()}</button>
-        <button class="btn white" id="p-restart">Start på nytt</button>
-        <button class="btn pink" id="p-quit">Til menyen</button></div>`, true);
+        <button class="btn big" id="p-resume">${TR('Fortsett')}</button>
+        <button class="btn white" id="p-speed">${TR('Fart: {v}', { v: SPEEDS[this.speedIdx].name })}</button>
+        <button class="btn white" id="p-music">${TR('Musikk: {v}', { v: onOff(Sound.state.music) })}</button>
+        <button class="btn white" id="p-controls">${TR('Styring: {v}', { v: this.controlsName() })}</button>
+        <button class="btn white" id="p-restart">${TR('Start på nytt')}</button>
+        <button class="btn pink" id="p-quit">${TR('Til menyen')}</button></div>`, true);
       this.on('p-resume', () => this.togglePause());
       this.on('p-speed', () => {
         this.speedIdx = (this.speedIdx + 1) % SPEEDS.length;
@@ -365,7 +372,7 @@ const App = {
     const g = this.game;
     this.input.detach();
     Sound.play(win ? 'win' : 'lose');
-    this.hud.toast(win ? 'Hurra! Du klarte det!' : 'Å nei!', win ? 'good' : 'alert');
+    this.hud.toast(TR(win ? 'Hurra! Du klarte det!' : 'Å nei!'), win ? 'good' : 'alert');
     setTimeout(() => {
       if (this.game !== g || this.mode !== 'game') return;
       if (this.meta.type === 'campaign' && win) {
@@ -386,21 +393,21 @@ const App = {
     const isCampaign = this.meta.type === 'campaign';
     const hasNext = isCampaign && win && this.meta.index < MISSIONS.length - 1;
     this.show('screen-result', `
-      <div class="result-title ${win ? '' : 'lose'}">${win ? 'Hurra! Du vant!' : 'Å nei!'}</div>
+      <div class="result-title ${win ? '' : 'lose'}">${TR(win ? 'Hurra! Du vant!' : 'Å nei!')}</div>
       <div class="panel" style="max-width:460px;margin-top:20px">
-        ${win ? '' : '<p style="font-size:20px;margin-top:0">Det gikk ikke denne gangen, men du kan prøve igjen!</p>'}
+        ${win ? '' : `<p style="font-size:20px;margin-top:0">${TR('Det gikk ikke denne gangen, men du kan prøve igjen!')}</p>`}
         <div class="stats">
-          <span>Krystaller samlet</span><b>${Math.floor(P.gathered)}</b>
-          <span>Enheter laget</span><b>${P.made}</b>
-          <span>Fiender malt over</span><b>${P.killed}</b>
-          <span>Kartet malt i din farge</span><b>${Math.round(g.paint.coverage(g.player) * 100)} %</b>
-          <span>Tid</span><b>${fmtTime(g.time)}</b>
+          <span>${TR('Krystaller samlet')}</span><b>${Math.floor(P.gathered)}</b>
+          <span>${TR('Enheter laget')}</span><b>${P.made}</b>
+          <span>${TR('Fiender malt over')}</span><b>${P.killed}</b>
+          <span>${TR('Kartet malt i din farge')}</span><b>${Math.round(g.paint.coverage(g.player) * 100)} %</b>
+          <span>${TR('Tid')}</span><b>${fmtTime(g.time)}</b>
         </div>
       </div>
       <div class="row-buttons">
-        ${hasNext ? '<button class="btn big pink" id="r-next">Neste oppdrag</button>' : ''}
-        ${!win || !isCampaign ? `<button class="btn big" id="r-again">${win ? 'Spill igjen' : 'Prøv igjen'}</button>` : ''}
-        <button class="btn white" id="r-menu">Til menyen</button>
+        ${hasNext ? `<button class="btn big pink" id="r-next">${TR('Neste oppdrag')}</button>` : ''}
+        ${!win || !isCampaign ? `<button class="btn big" id="r-again">${TR(win ? 'Spill igjen' : 'Prøv igjen')}</button>` : ''}
+        <button class="btn white" id="r-menu">${TR('Til menyen')}</button>
       </div>`);
     this.on('r-next', () => this.startMission(this.meta.index + 1));
     this.on('r-again', () => this.restart());
@@ -410,15 +417,15 @@ const App = {
   showEnding() {
     const friends = ['stella', 'bolt', 'summa', 'lumi', 'regnbue'];
     this.show('screen-end', `<canvas class="confetti" id="confetti"></canvas>
-      <div class="result-title">Glimra er fargerik igjen!</div>
+      <div class="result-title">${TR('Glimra er fargerik igjen!')}</div>
       <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin:24px 0;position:relative">
         ${friends.map((f) => `<div style="text-align:center"><img src="${Art.icon('portrait', f, 'orange', 140)}" style="width:120px;height:120px;background:#fff;border:4px solid #2a2440;border-radius:50%"><div style="font-weight:700">${CHARS[f].name}</div></div>`).join('')}
       </div>
       <div class="panel" style="max-width:560px;text-align:center;font-size:20px;position:relative">
-        Du har klart hele historien! Takk for at du hjalp Stjernevennene, Summerne og Krystallvokterne.
-        Nå kan du spille <b>Fri lek</b> så mye du vil.
+        ${LANG === 'en' ? TR('ENDING_TEXT') : `Du har klart hele historien! Takk for at du hjalp Stjernevennene, Summerne og Krystallvokterne.
+        Nå kan du spille <b>Fri lek</b> så mye du vil.`}
       </div>
-      <div class="row-buttons" style="position:relative"><button class="btn big pink" id="e-menu">Til menyen</button></div>`, false);
+      <div class="row-buttons" style="position:relative"><button class="btn big pink" id="e-menu">${TR('Til menyen')}</button></div>`, false);
     this.on('e-menu', () => { this.confettiOn = false; this.quitToMenu(); });
     this.confetti();
   },
@@ -456,10 +463,10 @@ const App = {
     box.classList.remove('hidden');
     this.dialogState = { lines, i: 0, done };
     const speakBtn = document.getElementById('dialog-speak');
-    speakBtn.textContent = 'Les høyt: ' + (Sound.state.speak ? 'på' : 'av');
+    speakBtn.textContent = TR('Les høyt: {v}', { v: onOff(Sound.state.speak) });
     speakBtn.onclick = () => {
       Sound.set('speak', !Sound.state.speak);
-      speakBtn.textContent = 'Les høyt: ' + (Sound.state.speak ? 'på' : 'av');
+      speakBtn.textContent = TR('Les høyt: {v}', { v: onOff(Sound.state.speak) });
       if (Sound.state.speak) this.dialogShow();
     };
     document.getElementById('dialog-next').onclick = () => { Sound.play('click'); this.dialogNext(); };
@@ -487,8 +494,8 @@ const App = {
     name.textContent = ch.name;
     name.style.background = ch.color;
     document.getElementById('dialog-text').textContent = line.text;
-    document.getElementById('dialog-next').textContent = st.i === st.lines.length - 1 ? 'Start!' : 'Neste';
-    if (this.meta && this.meta.type === 'campaign' && this.game && this.game.over) document.getElementById('dialog-next').textContent = st.i === st.lines.length - 1 ? 'Videre' : 'Neste';
+    document.getElementById('dialog-next').textContent = TR(st.i === st.lines.length - 1 ? 'Start!' : 'Neste');
+    if (this.meta && this.meta.type === 'campaign' && this.game && this.game.over) document.getElementById('dialog-next').textContent = TR(st.i === st.lines.length - 1 ? 'Videre' : 'Neste');
     Sound.speak(line.text);
   },
   dialogNext() {

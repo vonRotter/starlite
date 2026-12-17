@@ -112,14 +112,16 @@ const Sound = (() => {
   function voice() {
     if (!window.speechSynthesis) return null;
     const vs = speechSynthesis.getVoices();
-    return vs.find((v) => /^(nb|no|nn)/i.test(v.lang)) || null;
+    // a voice for the game's language (js/lang.js): Norwegian, or English
+    const want = typeof LANG !== 'undefined' && LANG === 'en' ? /^en/i : /^(nb|no|nn)/i;
+    return vs.find((v) => want.test(v.lang)) || null;
   }
   function hasNorwegianVoice() { return !!voice(); }
   function speak(text) {
     if (!state.speak || !window.speechSynthesis) return;
     stopSpeaking();
     const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'nb-NO';
+    u.lang = typeof LANG !== 'undefined' && LANG === 'en' ? 'en-GB' : 'nb-NO';
     const v = voice();
     if (v) u.voice = v;
     u.rate = 0.95; u.pitch = 1.1;

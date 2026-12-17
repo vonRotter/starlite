@@ -49,7 +49,7 @@ function couchMountBackButton() {
   if (!couch?.back) return;
   const a = document.createElement('a');
   a.href = couch.back;
-  a.textContent = `◀ Til øya${couch.name ? ` (${couch.name})` : ''}`; // Starlite is Norwegian
+  a.textContent = `${typeof TR === 'function' ? TR('◀ Til øya') : '◀ Til øya'}${couch.name ? ` (${couch.name})` : ''}`;
   a.setAttribute('style', [
     'position:fixed', 'left:10px', 'bottom:10px', 'z-index:2147483000', 'padding:6px 12px', 'border-radius:999px',
     'background:rgba(255,255,255,0.88)', 'color:#2b2340', 'font:600 14px/1.2 Fredoka, system-ui, sans-serif',

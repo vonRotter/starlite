@@ -166,7 +166,7 @@ class Input {
     const g = this.game;
     const army = g.units.filter((u) => u.team === g.player && u.def.dmg && !u.dead);
     this.select(army);
-    if (!army.length) g.msg('Du har ingen soldater ennå.');
+    if (!army.length) g.msg(TR('Du har ingen soldater ennå.'));
     else Sound.play('select');
   }
 
@@ -179,7 +179,7 @@ class Input {
   selectIdleWorker() {
     const g = this.game;
     const idle = g.units.filter((u) => u.team === g.player && u.def.worker && !u.dead && u.state === 'idle');
-    if (!idle.length) { g.msg('Ingen byggere står og venter.'); return; }
+    if (!idle.length) { g.msg(TR('Ingen byggere står og venter.')); return; }
     this.idleIdx = ((this.idleIdx || 0) + 1) % idle.length;
     const u = idle[this.idleIdx];
     this.select([u]);
@@ -204,7 +204,7 @@ class Input {
       const set = shift ? (this.groups[n] || []).filter((e) => !e.dead) : [];
       for (const e of own) if (!set.includes(e)) set.push(e);
       this.groups[n] = set;
-      g.msg(`Gruppe ${n} lagret (${set.length}).`);
+      g.msg(TR('Gruppe {n} lagret ({k}).', { n, k: set.length }));
       this.hud.dirty = true;
       return;
     }

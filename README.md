@@ -2,7 +2,7 @@
 
 *Mal verden fargerik igjen!* (Paint the world colourful again!)
 
-Starlite is a real-time strategy game for children aged 6–9. It is inspired by StarCraft 1 and 2, but the unit rosters are much smaller, the story is about friendship, and the look is glossy, toy-like 3D with paint splats everywhere (in the spirit of Splatoon), seen from a fixed tilted camera. All in-game text is in Norwegian (bokmål).
+Starlite is a real-time strategy game for children aged 6–9. It is inspired by StarCraft 1 and 2, but the unit rosters are much smaller, the story is about friendship, and the look is glossy, toy-like 3D with paint splats everywhere (in the spirit of Splatoon), seen from a fixed tilted camera. The text is in English and Norwegian (bokmål). Opened from Couch Party Island, it follows the island's language; otherwise it follows the browser, and the language button on the main menu switches (and is remembered).
 
 Nothing gets hurt. Units shoot paint. When a unit runs out of health, it falls over and goes *Poff!*, and the ground under it gets painted in the attacker's colour. Buildings go *SPLASJ!*.
 
@@ -88,6 +88,7 @@ Free play has five maps (Blomsterenga, Summeskogen, Krystallgrotta, Skyøya, and
 ```
 index.html        page, HUD and screen containers
 css/style.css     all styling
+js/lang.js        languages: TR() and the English dictionary (keyed by the Norwegian text)
 js/util.js        helpers (random numbers, heap, colours, storage)
 js/data.js        factions, units, buildings, difficulties
 js/map.js         map generation and A* path finding
@@ -122,7 +123,8 @@ The tests start a small local web server and drive the real game in headless Chr
 
 ```sh
 npm install           # installs Playwright (or use a global install)
-node tests/smoke.js   # loads the game, plays the tutorial, exercises the UI, checks for errors
+node tests/smoke.js   # loads the game, plays the tutorial, exercises the UI, checks for errors (in Norwegian)
+node tests/lang.js    # every screen in English: fails on any Norwegian left; Couch's language and the language button
 node tests/campaign.js  # an AI plays each campaign mission; reports win or loss
 node tests/matrix.js    # AI vs AI for every faction pairing (balance check)
 ```

@@ -346,13 +346,13 @@ class Game {
 
   cmdTrain(b, type) {
     const t = this.teams[b.team], d = UNITS[type];
-    if (b.dead || b.built < 1) return 'Bygningen er ikke ferdig ennå.';
-    if (!b.def.trains || !b.def.trains.includes(type)) return 'Kan ikke lage det her.';
-    if (b.queue.length >= 5) return 'Køen er full.';
+    if (b.dead || b.built < 1) return TR('Bygningen er ikke ferdig ennå.');
+    if (!b.def.trains || !b.def.trains.includes(type)) return TR('Kan ikke lage det her.');
+    if (b.queue.length >= 5) return TR('Køen er full.');
     const need = this.missingReq(b.team, d);
-    if (need) return `Du må bygge ${need} først.`;
-    if (t.crystals < d.cost) return 'Ikke nok krystaller!';
-    if (this.unitCount(b.team) >= UNIT_CAP) return 'Du har for mange enheter!';
+    if (need) return TR('Du må bygge {b} først.', { b: need });
+    if (t.crystals < d.cost) return TR('Ikke nok krystaller!');
+    if (this.unitCount(b.team) >= UNIT_CAP) return TR('Du har for mange enheter!');
     t.crystals -= d.cost;
     b.queue.push(type);
     return null;
@@ -367,13 +367,13 @@ class Game {
 
   cmdResearch(b, key) {
     const t = this.teams[b.team], up = UPGRADES[key];
-    if (b.dead || b.built < 1 || !b.def.research || !b.def.research.includes(key)) return 'Kan ikke forske på det her.';
+    if (b.dead || b.built < 1 || !b.def.research || !b.def.research.includes(key)) return TR('Kan ikke forske på det her.');
     const st = this.researchState(b.team, key);
-    if (st.max) return 'Det er allerede helt ferdig forsket!';
-    if (st.busy) return 'Det forskes allerede på dette.';
-    if (b.queue.length >= 5) return 'Køen er full.';
+    if (st.max) return TR('Det er allerede helt ferdig forsket!');
+    if (st.busy) return TR('Det forskes allerede på dette.');
+    if (b.queue.length >= 5) return TR('Køen er full.');
     const cost = up.cost[st.level];
-    if (t.crystals < cost) return 'Ikke nok krystaller!';
+    if (t.crystals < cost) return TR('Ikke nok krystaller!');
     t.crystals -= cost;
     b.queue.push('up:' + key);
     return null;
@@ -395,22 +395,22 @@ class Game {
 
   canPlace(team, type, tx, ty) {
     const d = BUILDINGS[type], s = d.size;
-    if (tx < 0 || ty < 0 || tx + s > this.map.w || ty + s > this.map.h) return 'Utenfor kartet.';
-    if (!this.map.areaFree(tx, ty, s, s)) return 'Det er ikke plass her.';
+    if (tx < 0 || ty < 0 || tx + s > this.map.w || ty + s > this.map.h) return TR('Utenfor kartet.');
+    if (!this.map.areaFree(tx, ty, s, s)) return TR('Det er ikke plass her.');
     const cx = (tx + s / 2) * TILE, cy = (ty + s / 2) * TILE;
     const rect = [tx, ty, tx + s - 1, ty + s - 1];
     // Keep a gap to the crystals so workers can reach them.
     const gap = d.isBase ? 2.5 * TILE : 0.9 * TILE;
     if (this.resources.some((r) => !r.dead && this.distToRect(r.x, r.y, rect) < gap)) {
-      return d.isBase ? 'Basen må stå litt lenger unna krystallene.' : 'Ikke bygg helt inntil krystallene.';
+      return TR(d.isBase ? 'Basen må stå litt lenger unna krystallene.' : 'Ikke bygg helt inntil krystallene.');
     }
     const near = this.buildings.some((b) => !b.dead && b.team === team && dist(b.x, b.y, cx, cy) <= BUILD_RADIUS);
     // A new base may also go next to any crystal field: that is how you expand.
     const nearCrystal = d.isBase && this.resources.some((r) => !r.dead && dist(r.x, r.y, cx, cy) <= EXPAND_RADIUS);
-    if (!near && !nearCrystal) return d.isBase ? 'En ny base må stå ved krystaller eller nær dine bygninger.' : 'Du kan bare bygge nær dine egne bygninger.';
+    if (!near && !nearCrystal) return TR(d.isBase ? 'En ny base må stå ved krystaller eller nær dine bygninger.' : 'Du kan bare bygge nær dine egne bygninger.');
     for (const u of this.units) {
       if (u.dead || u.air || !this.isEnemy(team, u.team)) continue;
-      if (u.x > tx * TILE && u.x < (tx + s) * TILE && u.y > ty * TILE && u.y < (ty + s) * TILE) return 'Fienden står i veien.';
+      if (u.x > tx * TILE && u.x < (tx + s) * TILE && u.y > ty * TILE && u.y < (ty + s) * TILE) return TR('Fienden står i veien.');
     }
     return null;
   }
@@ -419,15 +419,15 @@ class Game {
   // worker: the worker to send (optional, otherwise the nearest one goes).
   cmdBuild(team, type, tx, ty, worker) {
     const t = this.teams[team], d = BUILDINGS[type];
-    if (!t.f.builds.includes(type)) return 'Kan ikke bygge det.';
+    if (!t.f.builds.includes(type)) return TR('Kan ikke bygge det.');
     const need = this.missingReq(team, d);
-    if (need) return `Du må bygge ${need} først.`;
-    if (t.crystals < d.cost) return 'Ikke nok krystaller!';
+    if (need) return TR('Du må bygge {b} først.', { b: need });
+    if (t.crystals < d.cost) return TR('Ikke nok krystaller!');
     const why = this.canPlace(team, type, tx, ty);
     if (why) return why;
     const cx = (tx + d.size / 2) * TILE, cy = (ty + d.size / 2) * TILE;
     const w = worker && !worker.dead && worker.def.worker ? worker : this.nearestWorker(team, cx, cy);
-    if (!w) return 'Du trenger en bygger!';
+    if (!w) return TR('Du trenger en bygger!');
     t.crystals -= d.cost;
     const b = this.spawnBuilding(team, type, tx, ty, false);
     this.sendBuilder(w, b);
@@ -773,7 +773,7 @@ class Game {
     const team = src ? src.team : srcTeam;
     if (t.team === this.player && this.time - this.lastAlert > 12) {
       this.lastAlert = this.time;
-      this.msg(t.kind === 'building' ? 'Basen din blir angrepet!' : 'Enhetene dine blir angrepet!', 'alert');
+      this.msg(TR(t.kind === 'building' ? 'Basen din blir angrepet!' : 'Enhetene dine blir angrepet!'), 'alert');
       this.effects.push({ type: 'ping', x: t.x, y: t.y, t: 0, life: 3 });
       this.sfx('alert');
     }
@@ -810,10 +810,10 @@ class Game {
       }
       this.burst(e.x, e.y, col, 40, s * 0.3);
       this.burst(e.x, e.y, '#ffffff', 16, s * 0.3);
-      this.effects.push({ type: 'text', text: 'SPLASJ!', x: e.x, y: e.y, z: s * 0.7, t: 0, life: 1.4, color: col, big: true });
+      this.effects.push({ type: 'text', text: TR('SPLASJ!'), x: e.x, y: e.y, z: s * 0.7, t: 0, life: 1.4, color: col, big: true });
       this.sfx('crash', e.x, e.y);
-      if (e.team === this.player) this.msg(`${e.def.name} ble malt over!`, 'alert');
-      else if (killer && killer.id === this.player) this.msg(`Du malte over ${e.def.name}!`, 'good');
+      if (e.team === this.player) this.msg(TR('{n} ble malt over!', { n: e.def.name }), 'alert');
+      else if (killer && killer.id === this.player) this.msg(TR('Du malte over {n}!', { n: e.def.name }), 'good');
     }
   }
 
@@ -889,7 +889,7 @@ class Game {
       b.hp = Math.min(b.maxHp, b.hp + b.maxHp * 0.9 * inc);
       if (b.built >= 1) {
         b.shield = b.maxShield;
-        if (b.team === this.player) { this.msg(`${d.name} er ferdig!`, 'good'); this.sfx('done'); }
+        if (b.team === this.player) { this.msg(TR('{n} er ferdig!', { n: d.name }), 'good'); this.sfx('done'); }
         this.burst(b.x, b.y, this.teams[b.team].color.light, 20);
       }
       return;
@@ -904,7 +904,7 @@ class Game {
           const key = item.slice(3), T = this.teams[b.team];
           T.up[key]++;
           b.queue.shift(); b.prog = 0;
-          if (b.team === this.player) { this.msg(`Ferdig forsket: ${UPGRADES[key].name[T.faction]} ${T.up[key]}!`, 'good'); this.sfx('done'); }
+          if (b.team === this.player) { this.msg(TR('Ferdig forsket: {n}!', { n: `${UPGRADES[key].name[T.faction]} ${T.up[key]}` }), 'good'); this.sfx('done'); }
         } else {
           const u = this.spawnFrom(b, item);
           if (u) { b.queue.shift(); b.prog = 0; }
@@ -1065,7 +1065,7 @@ class Game {
       if (!this.buildings.some((b) => b.team === t.id && !b.dead)) {
         t.alive = false;
         for (const u of this.units) if (u.team === t.id && !u.dead) this.kill(u, null);
-        if (t.id !== this.player) this.msg(`${t.name} er malt over!`, t.allies.includes(this.player) ? 'alert' : 'good');
+        if (t.id !== this.player) this.msg(TR('{n} er malt over!', { n: t.name }), t.allies.includes(this.player) ? 'alert' : 'good');
       }
     }
     if (this.player < 0) {

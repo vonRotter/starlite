@@ -53,7 +53,7 @@ class HUD {
     const parts = [];
     let firstOpen = true;
     for (const o of g.objectives) {
-      const text = o.text || 'Mal over alle fiendens bygninger';
+      const text = o.text || TR('Mal over alle fiendens bygninger');
       const pr = g.objectiveProgress(o);
       let extra = '';
       if (pr && pr.need > 1 && !o.done) extra = ` (${Math.min(pr.have, pr.need)}/${pr.need})`;
@@ -105,8 +105,8 @@ class HUD {
     const P = g.player;
     if (!sel.length) {
       el.innerHTML = this.input.mode && this.input.mode.type === 'build'
-        ? `<div class="tip">Klikk på bakken der <b>${BUILDINGS[this.input.mode.what].name}</b> skal stå. Grønt betyr at det er plass.</div>`
-        : `<div class="tip">Klikk på noe for å velge det.<br>Dra en firkant rundt soldatene for å velge mange.</div>`;
+        ? `<div class="tip">${TR('Klikk på bakken der <b>{b}</b> skal stå. Grønt betyr at det er plass.', { b: BUILDINGS[this.input.mode.what].name })}</div>`
+        : `<div class="tip">${TR('Klikk på noe for å velge det.<br>Dra en firkant rundt soldatene for å velge mange.')}</div>`;
       return;
     }
     if (sel.length === 1) {
@@ -114,29 +114,29 @@ class HUD {
       const team = e.team != null ? g.teams[e.team] : null;
       let iconUrl, name, desc = '', extra = '';
       if (e.kind === 'resource') {
-        iconUrl = this.crystalIcon(); name = 'Krystaller';
-        desc = `Det er ${Math.ceil(e.amount)} krystaller igjen her.`;
+        iconUrl = this.crystalIcon(); name = TR('Krystaller');
+        desc = TR('Det er {n} krystaller igjen her.', { n: Math.ceil(e.amount) });
       } else {
         iconUrl = Art.icon(e.kind, e.type, team.colorKey, 96);
         name = e.def.name; desc = e.def.desc;
-        if (e.team !== P) extra += `<p><b>${team.name}</b> ${P >= 0 && g.isEnemy(P, e.team) ? '(fiende)' : '(venn)'}</p>`;
+        if (e.team !== P) extra += `<p><b>${team.name}</b> ${P >= 0 && g.isEnemy(P, e.team) ? TR('(fiende)') : TR('(venn)')}</p>`;
         extra += `<div class="hpbar"><div style="width:${clamp(e.hp / e.maxHp, 0, 1) * 100}%"></div></div>`;
         if (e.maxShield) extra += `<div class="hpbar shield"><div style="width:${clamp(e.shield / e.maxShield, 0, 1) * 100}%"></div></div>`;
-        if (e.kind === 'building' && !e.started) extra += '<p>Venter på at en bygger kommer.</p>';
-        else if (e.kind === 'building' && e.built < 1) extra += `<p>Bygges … ${Math.floor(e.built * 100)} %</p>`;
+        if (e.kind === 'building' && !e.started) extra += `<p>${TR('Venter på at en bygger kommer.')}</p>`;
+        else if (e.kind === 'building' && e.built < 1) extra += `<p>${TR('Bygges … {n} %', { n: Math.floor(e.built * 100) })}</p>`;
         if (e.kind === 'unit' && e.def.worker && e.team === P) {
-          const st = { gather: 'Samler krystaller', return: 'Bærer krystaller hjem', move: 'Går', idle: 'Venter', build: 'Går for å bygge' }[e.state] || '';
+          const st = TR({ gather: 'Samler krystaller', return: 'Bærer krystaller hjem', move: 'Går', idle: 'Venter', build: 'Går for å bygge' }[e.state] || '');
           if (st) extra += `<p>${st}</p>`;
         }
         if (e.kind === 'unit' && e.def.dmg && e.team === P) {
           const T = g.teams[P], up = [];
           if (T.up.dmg) up.push(`${UPGRADES.dmg.name[T.faction]} ${T.up.dmg}`);
           if (T.up.armor) up.push(`${UPGRADES.armor.name[T.faction]} ${T.up.armor}`);
-          if (e.hold) up.push('Holder posisjon');
+          if (e.hold) up.push(TR('Holder posisjon'));
           if (up.length) extra += `<p><b>${up.join(' · ')}</b></p>`;
         }
         if (e.kind === 'building' && e.queue.length && e.team === P) {
-          extra += '<div class="queue">' + e.queue.map((q, i) => `<img data-q="${i}" title="Klikk for å avbryte" src="${this.queueIcon(q, team)}">`).join('') + '</div>';
+          extra += '<div class="queue">' + e.queue.map((q, i) => `<img data-q="${i}" title="${TR('Klikk for å avbryte')}" src="${this.queueIcon(q, team)}">`).join('') + '</div>';
         }
       }
       el.innerHTML = `<img class="big-icon" src="${iconUrl}"><div class="info"><h3>${name}</h3><p>${desc}</p>${extra}</div>`;
@@ -186,34 +186,34 @@ class HUD {
     const buildBtn = (type) => {
       const d = BUILDINGS[type], need = g.missingReq(P, d);
       list.push({ icon: Art.icon('building', type, T.colorKey, 64), label: d.name, cost: d.cost, poor: T.crystals < d.cost,
-        title: need ? `Trenger ${need}` : d.desc, locked: need,
+        title: need ? TR('Trenger {b}', { b: need }) : d.desc, locked: need,
         active: inp.mode && inp.mode.what === type,
-        fn: () => { if (need) { this.toast(`Du må bygge ${need} først.`, 'alert'); Sound.play('error'); return; } inp.startBuild(type); } });
+        fn: () => { if (need) { this.toast(TR('Du må bygge {b} først.', { b: need }), 'alert'); Sound.play('error'); return; } inp.startBuild(type); } });
     };
     if (inp.mode && inp.mode.type !== 'move' && inp.mode.type !== 'attack') {
-      const txt = inp.mode.type === 'build' ? 'Avbryt bygging' : 'Avbryt';
+      const txt = TR(inp.mode.type === 'build' ? 'Avbryt bygging' : 'Avbryt');
       list.push({ text: txt, key: 'Esc', fn: () => inp.setMode(null) });
-      if (inp.mode.type === 'rally') this.toastOnce('Klikk der nye enheter skal samles.');
+      if (inp.mode.type === 'rally') this.toastOnce(TR('Klikk der nye enheter skal samles.'));
     } else if (own.length && own[0].kind === 'unit') {
       if (own.some((u) => u.def.worker)) for (const type of T.f.builds) buildBtn(type);
       if (own.some((u) => u.def.dmg)) {
         if (sc) {
-          list.push({ text: 'Angrip', key: 'Q', title: 'Gå og slåss med alt på veien (Q, så klikk)', active: inp.mode && inp.mode.type === 'attack',
+          list.push({ text: TR('Angrip'), key: 'Q', title: TR('Gå og slåss med alt på veien (Q, så klikk)'), active: inp.mode && inp.mode.type === 'attack',
             fn: () => inp.setMode(inp.mode && inp.mode.type === 'attack' ? null : { type: 'attack' }) });
-          list.push({ text: 'Hold', key: 'H', title: 'Stå stille og skyt det som kommer nær (H)', fn: () => { g.cmdHold(inp.ownSelectedUnits()); this.dirty = true; } });
+          list.push({ text: TR('Hold'), key: 'H', title: TR('Stå stille og skyt det som kommer nær (H)'), fn: () => { g.cmdHold(inp.ownSelectedUnits()); this.dirty = true; } });
         } else {
-          list.push({ text: 'Løp hit', title: 'Gå uten å stoppe for å slåss', active: inp.mode && inp.mode.type === 'move',
+          list.push({ text: TR('Løp hit'), title: TR('Gå uten å stoppe for å slåss'), active: inp.mode && inp.mode.type === 'move',
             fn: () => inp.setMode(inp.mode && inp.mode.type === 'move' ? null : { type: 'move' }) });
         }
       }
-      list.push({ text: 'Stopp', key: sc ? 'X' : null, fn: () => { g.cmdStop(inp.ownSelectedUnits()); this.dirty = true; } });
+      list.push({ text: TR('Stopp'), key: sc ? 'X' : null, fn: () => { g.cmdStop(inp.ownSelectedUnits()); this.dirty = true; } });
     } else if (own.length && own[0].kind === 'building') {
       const b = own[0];
       if (b.built >= 1 && b.def.trains) {
         for (const type of b.def.trains) {
           const d = UNITS[type], need = g.missingReq(P, d);
           list.push({ icon: Art.icon('unit', type, T.colorKey, 64), label: d.name, cost: d.cost, poor: T.crystals < d.cost,
-            title: need ? `Trenger ${need}` : d.desc, locked: need,
+            title: need ? TR('Trenger {b}', { b: need }) : d.desc, locked: need,
             fn: () => {
               const err = g.cmdTrain(b, type);
               if (err) { this.toast(err, 'alert'); Sound.play('error'); } else Sound.play('click');
@@ -227,7 +227,7 @@ class HUD {
           const lvl = Math.min(st.level + 1, UPGRADE_MAX);
           list.push({ icon: this.upgradeIcon(key, T.colorKey), label: `${up.name[T.faction]} ${lvl}`,
             cost: st.max ? '✓' : up.cost[st.level], poor: !st.max && T.crystals < up.cost[st.level],
-            title: st.max ? 'Ferdig forsket!' : st.busy ? 'Forskes nå …' : up.desc, locked: st.max ? 'Ferdig' : st.busy ? 'Forskes' : null,
+            title: st.max ? TR('Ferdig forsket!') : st.busy ? TR('Forskes nå …') : up.desc, locked: st.max ? TR('Ferdig') : st.busy ? TR('Forskes') : null, done: !!(st.max || st.busy),
             fn: () => {
               const err = g.cmdResearch(b, key);
               if (err) { this.toast(err, 'alert'); Sound.play('error'); } else Sound.play('click');
@@ -236,12 +236,12 @@ class HUD {
         }
       }
       if (b.def.isBase && b.built >= 1) for (const type of T.f.builds) buildBtn(type);
-      if (b.def.trains && b.built >= 1) list.push({ text: 'Samlings­punkt', title: 'Hvor nye enheter skal gå (eller høyreklikk)', fn: () => inp.setMode({ type: 'rally' }) });
+      if (b.def.trains && b.built >= 1) list.push({ text: TR('Samlings­punkt'), title: TR('Hvor nye enheter skal gå (eller høyreklikk)'), fn: () => inp.setMode({ type: 'rally' }) });
     }
-    list.push({ text: 'Alle soldater', key: sc ? 'F2' : null, title: 'Velg alle soldatene dine (F2)', fn: () => inp.selectArmy() });
+    list.push({ text: TR('Alle soldater'), key: sc ? 'F2' : null, title: TR('Velg alle soldatene dine (F2)'), fn: () => inp.selectArmy() });
     if (!own.length) {
-      list.push({ text: 'Til basen', key: sc ? '␣' : null, title: 'Vis basen (mellomrom)', fn: () => inp.jumpHome() });
-      list.push({ text: 'Ledig bygger', key: sc ? 'F1' : null, title: 'Finn en bygger som ikke gjør noe (F1)', fn: () => inp.selectIdleWorker() });
+      list.push({ text: TR('Til basen'), key: sc ? '␣' : null, title: TR('Vis basen (mellomrom)'), fn: () => inp.jumpHome() });
+      list.push({ text: TR('Ledig bygger'), key: sc ? 'F1' : null, title: TR('Finn en bygger som ikke gjør noe (F1)'), fn: () => inp.selectIdleWorker() });
     }
 
     // Hotkeys: numbers in simple mode, letters (like StarCraft) in StarCraft mode.
@@ -260,7 +260,7 @@ class HUD {
     const html = list.map((c, i) => {
       const cls = ['cmd', c.text ? 'text' : '', c.poor ? 'poor' : '', c.active ? 'active' : '', c.locked ? 'locked' : ''].join(' ');
       const key = c.key ? `<span class="key">${c.key}</span>` : '';
-      const lock = c.locked ? `<span class="lock">${c.locked === "Ferdig" || c.locked === "Forskes" ? c.locked : "Trenger " + c.locked}</span>` : '';
+      const lock = c.locked ? `<span class="lock">${c.done ? c.locked : TR('Trenger {b}', { b: c.locked })}</span>` : '';
       if (c.text) return `<button class="${cls}" data-c="${i}" title="${c.title || ''}">${key}${c.text}</button>`;
       return `<button class="${cls}" data-c="${i}" title="${c.title || ''}">${key}<span class="cost">${c.cost}</span><img src="${c.icon}" alt="">${c.label}${lock}</button>`;
     }).join('');

@@ -7,7 +7,8 @@ const { serve, launch } = require('./serve');
   const shots = process.argv[2];
   const server = await serve();
   const browser = await launch();
-  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  // Norwegian: the checks below expect the Norwegian texts (tests/lang.js checks English)
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, locale: 'nb-NO' });
   const errors = [];
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message + '\n' + e.stack));
   page.on('console', (m) => { if (m.type() === 'error' && !/fonts\.g/.test(m.text()) && !/ERR_/.test(m.text())) errors.push('console: ' + m.text()); });

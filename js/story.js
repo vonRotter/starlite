@@ -184,10 +184,10 @@ const MISSIONS = [
         script(g) {
           if (g.waveIdx < waves.length && g.time >= waves[g.waveIdx][0]) {
             spawnWave(g, 1, waves[g.waveIdx][1], { x: g.map.pxW - 50, y: g.map.pxH / 2 });
-            g.msg(g.waveIdx === waves.length - 1 ? 'Den siste bølgen kommer! Hold ut!' : 'Støvdottene kommer!', 'alert');
+            g.msg(TR(g.waveIdx === waves.length - 1 ? 'Den siste bølgen kommer! Hold ut!' : 'Støvdottene kommer!'), 'alert');
             g.waveIdx++;
           }
-          if (!g.saidHalf && g.time >= 120) { g.saidHalf = true; g.msg('Krystallhjertet er halvveis oppladet!', 'good'); }
+          if (!g.saidHalf && g.time >= 120) { g.saidHalf = true; g.msg(TR('Krystallhjertet er halvveis oppladet!'), 'good'); }
         },
       };
     },
@@ -260,7 +260,7 @@ function skirmishConfig(o) {
     },
     teams,
     aiOpts: three ? { 2: { targetTeam: 1 } } : {},
-    objectives: [{ type: 'destroyAll', text: 'Mal over alle fiendens bygninger' }],
+    objectives: [{ type: 'destroyAll', text: TR('Mal over alle fiendens bygninger') }],
     speed: o.speed,
   };
 }
@@ -287,3 +287,6 @@ function demoConfig(seed) {
     aiOpts: { 0: { firstAttack: 60, wave: 4 }, 1: { firstAttack: 60, wave: 4 } },
   };
 }
+
+// English (or other languages): rename the data once everything is loaded (js/lang.js).
+localizeData();

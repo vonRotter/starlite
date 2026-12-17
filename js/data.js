@@ -1,6 +1,6 @@
 'use strict';
-// Game data: team colours, factions, units and buildings. All player-facing
-// text is Norwegian (bokmål), written for children aged 6-9.
+// Game data: team colours, factions, units and buildings. Player-facing text is
+// written in Norwegian (bokmål) for children aged 6-9; js/lang.js renames it for English.
 
 const COLORS = {
   orange: { name: 'Oransje', main: '#ff8a00', dark: '#c45200', light: '#ffc46b' },
