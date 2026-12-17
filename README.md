@@ -112,6 +112,7 @@ All graphics and sounds are generated in code, so the game has no image or audio
 
 ### Graphics
 
+- The ground is one colour with soft patches in many sizes (it used to be a checkerboard of tiles), and the floating island hangs in a starry sky. Units are drawn 1.6 times their collision size so they are easy to see. At most three messages show at once; a goal's tip shows only in the goals box.
 - `js/models3d.js` builds every unit, building, and crystal from three.js primitives. The models use glossy materials, dark back-face "hull" outlines for the cartoon edge, and googly eyes. Units bob, hop, flap, and swing their weapons. Buildings rise from the ground while under construction. Grey (gloomy) teams get angry eyebrows.
 - `js/render3d.js` mirrors the simulation into a three.js scene every frame. The camera is a fixed orthographic camera tilted 40°, so screen x maps straight to world x, which keeps clicking simple. The scene has soft sun shadows, a floating-island map, instanced trees, rocks, clouds, and water, and the paint layer is a glossy texture on the ground. Health bars and popup text are drawn on a 2D overlay. Button and menu icons are rendered from the same 3D models.
 - three.js r170 is bundled in `vendor/three` (MIT licence, see `vendor/three/LICENSE`), so the game needs no CDN.

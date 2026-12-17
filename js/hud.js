@@ -43,7 +43,8 @@ class HUD {
     d.className = 'toast ' + kind;
     d.textContent = text;
     box.appendChild(d);
-    while (box.children.length > 4) box.removeChild(box.firstChild);
+    // at most three at once: a pile of messages covers the game
+    while (box.children.length > 3) box.removeChild(box.firstChild);
     setTimeout(() => d.classList.add('fade'), 2800);
     setTimeout(() => d.remove(), 3400);
   }

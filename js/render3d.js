@@ -7,7 +7,30 @@ import { RoomEnvironment } from '../vendor/three/addons/RoomEnvironment.js';
 import { GEO, mat, outlineMat, buildUnit, buildBuilding, buildCrystal } from './models3d.js';
 
 const PITCH = (40 * Math.PI) / 180;
-const UNIT_SCALE = 1.35; // units are drawn a bit larger than their collision size
+const UNIT_SCALE = 1.6; // units are drawn larger than their collision size, so children can see who is who
+
+/** The space around the floating island: a deep purple gradient, soft nebulas, and stars (screen-sized, fixed). */
+function starSky() {
+  const c = document.createElement('canvas');
+  c.width = 1024; c.height = 640;
+  const x = c.getContext('2d'), rng = makeRng(7);
+  const g = x.createLinearGradient(0, 0, 0, c.height);
+  g.addColorStop(0, '#1d1740'); g.addColorStop(0.55, '#2b2152'); g.addColorStop(1, '#3a2563');
+  x.fillStyle = g; x.fillRect(0, 0, c.width, c.height);
+  for (const [cx, cy, r, col] of [[180, 140, 260, 'rgba(255,61,165,0.07)'], [820, 420, 300, 'rgba(0,196,180,0.07)'], [560, 90, 200, 'rgba(155,77,255,0.09)']]) {
+    const n = x.createRadialGradient(cx, cy, 0, cx, cy, r);
+    n.addColorStop(0, col); n.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = n; x.fillRect(0, 0, c.width, c.height);
+  }
+  for (let i = 0; i < 260; i++) {
+    const s = rng() < 0.08 ? 2.4 : rng() < 0.3 ? 1.6 : 1;
+    x.fillStyle = `rgba(255,255,255,${0.35 + rng() * 0.6})`;
+    x.beginPath(); x.arc(rng() * c.width, rng() * c.height, s, 0, Math.PI * 2); x.fill();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
 const SIN = Math.sin(PITCH), COS = Math.cos(PITCH);
 
 function webglSupported() {
@@ -54,7 +77,7 @@ class Renderer3D {
     gl.shadowMap.enabled = true;
     gl.shadowMap.type = THREE.PCFSoftShadowMap;
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color('#2b2152');
+    this.scene.background = starSky();
     this.envTex = setupLook(gl, this.scene);
 
     this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 10, 8000);

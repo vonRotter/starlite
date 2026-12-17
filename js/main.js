@@ -285,7 +285,7 @@ const App = {
       this.paused = false;
       this.input.attach(this.game, this.cam, this.hud);
       const o = this.game.objectives[0];
-      if (o && o.hint) this.hud.toast(o.hint);
+      // (a goal's tip shows in the goals box, top left; not again as a message)
     });
   },
 
@@ -305,7 +305,6 @@ const App = {
       Sound.play('done');
       this.hud.toast(TR('Bra jobbet! «{o}» er klart.', { o: o.text || TR('Oppdrag') }), 'good');
       const next = g.objectives.find((x) => !x.done);
-      if (next && next.hint) setTimeout(() => this.hud.toast(next.hint), 1200);
     };
     this.game = g;
     this.acc = 0;
@@ -392,6 +391,8 @@ const App = {
     const g = this.game, P = g.teams[g.player];
     const isCampaign = this.meta.type === 'campaign';
     const hasNext = isCampaign && win && this.meta.index < MISSIONS.length - 1;
+    // the result card says it all: no messages left over beside it
+    this.hud.el.toasts.innerHTML = '';
     this.show('screen-result', `
       <div class="result-title ${win ? '' : 'lose'}">${TR(win ? 'Hurra! Du vant!' : 'Å nei!')}</div>
       <div class="panel" style="max-width:460px;margin-top:20px">

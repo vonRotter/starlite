@@ -51,15 +51,27 @@ class Renderer {
 
     const ground = mk(map.pxW, map.pxH);
     let ctx = ground.getContext('2d');
-    for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) {
-      ctx.fillStyle = (x + y) % 2 ? th.ground[0] : th.ground[1];
-      ctx.fillRect(x * TILE, y * TILE, TILE, TILE);
-    }
-    ctx.fillStyle = rgba(th.patch, 0.55);
-    for (let i = 0; i < (map.w * map.h) / 25; i++) {
-      ctx.beginPath();
-      ctx.ellipse(rng() * map.pxW, rng() * map.pxH, 20 + rng() * 50, 14 + rng() * 30, rng() * 3, 0, TAU);
-      ctx.fill();
+    // the ground: one colour with soft patches of the other two in many sizes, then fine speckles. (It was a
+    // checkerboard of tiles, which read as a placeholder.)
+    ctx.fillStyle = th.ground[0];
+    ctx.fillRect(0, 0, map.pxW, map.pxH);
+    const blot = (col, a, n, rMin, rMax) => {
+      ctx.fillStyle = rgba(col, a);
+      for (let i = 0; i < n; i++) {
+        const r = rMin + rng() * (rMax - rMin);
+        ctx.beginPath();
+        ctx.ellipse(rng() * map.pxW, rng() * map.pxH, r, r * (0.5 + rng() * 0.4), rng() * 3, 0, TAU);
+        ctx.fill();
+      }
+    };
+    const area = (map.w * map.h) / 100;
+    blot(th.ground[1], 0.5, area * 3, 60, 160);
+    blot(th.ground[1], 0.6, area * 10, 18, 55);
+    blot(th.patch, 0.45, area * 4, 20, 50);
+    blot(th.patch, 0.35, area * 2, 50, 110);
+    for (let i = 0; i < area * 260; i++) {
+      ctx.fillStyle = rgba(rng() < 0.5 ? th.patch : shade(th.ground[0], -0.12), 0.55);
+      ctx.fillRect(rng() * map.pxW, rng() * map.pxH, 2 + rng() * 2, 2 + rng() * 2);
     }
     for (const d of map.decos) this.drawDeco(ctx, d);
     this.ground = ground;

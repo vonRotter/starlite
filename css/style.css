@@ -112,8 +112,11 @@ html, body {
 .row-buttons { display: flex; gap: 14px; margin-top: 22px; flex-wrap: wrap; justify-content: center; }
 
 /* skirmish setup */
-.setup { display: flex; flex-direction: column; gap: 14px; }
-.setup h4 { margin: 4px 0 6px; font-size: 20px; }
+.setup { display: flex; flex-direction: column; gap: 8px; }
+.setup h4 { margin: 2px 0 4px; font-size: 18px; }
+/* Start stays in view at the bottom of the screen, however tall the choices are */
+#screen-skirmish .row-buttons { position: sticky; bottom: -40px; padding: 10px 16px 40px; margin-top: 12px; background: linear-gradient(rgba(29, 22, 54, 0), rgba(29, 22, 54, 0.85) 40%); width: 100%; }
+#screen-skirmish h2 { margin: 0 0 10px; }
 .choices { display: flex; flex-wrap: wrap; gap: 10px; }
 .choice {
   font: inherit; font-weight: 600; font-size: 17px; color: var(--ink);
