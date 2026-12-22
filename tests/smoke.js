@@ -83,7 +83,11 @@ const { serve, launch } = require('./serve');
     for (let k = 0; k < 30 * 60; k++) g.update(1 / 30);
     const army = g.units.filter((u) => u.team === 0 && u.def.dmg);
     const camp = g.buildings.find((b) => b.team === 1);
-    g.cmdMove(army, camp.x, camp.y, true);
+    // the spring first (a goal of its own since the paint rules), then the camp
+    g.cmdPaint(army, g.springs[0].x, g.springs[0].y, false, g.springs[0].r);
+    for (let k = 0; k < 30 * 60 && g.springs[0].owner !== 0; k++) g.update(1 / 30);
+    for (let k = 0; k < 30 * 25; k++) g.update(1 / 30);
+    g.cmdMove(army.filter((u) => !u.dead), camp.x, camp.y, true);
     App.input.select(army);
     for (let k = 0; k < 30 * 30; k++) g.update(1 / 30);
     App.cam.x = army[0].x - 500; App.cam.y = army[0].y - 300;
@@ -279,7 +283,16 @@ const { serve, launch } = require('./serve');
   if (shots) await page.screenshot({ path: shots + '/howto.png' });
   // Final mission: winning shows the outro and then the ending screen.
   await page.evaluate(() => { App.startMission(4); App.dialogEnd(); });
-  await page.evaluate(() => { const g = App.game; for (const b of g.buildings.filter((b) => b.team === 2)) g.kill(b, 0); for (let k = 0; k < 30; k++) g.update(1 / 30); });
+  // (first the castle, then the four parts of the Grey Machine that comes up when the castle is painted)
+  const boss = await page.evaluate(() => {
+    const g = App.game, all = () => { for (const b of g.buildings.filter((b) => b.team === 2)) g.kill(b, 0); for (let k = 0; k < 30; k++) g.update(1 / 30); };
+    all();
+    const out = { parts: (g.machine || []).length, over: g.over };
+    all();
+    return out;
+  });
+  console.log('machine', boss);
+  if (boss.parts !== 4 || boss.over) errors.push('the Grey Machine did not rise');
   await page.waitForTimeout(2300);
   const outro = await page.evaluate(() => !!App.dialogState && App.dialogState.lines.length);
   await page.evaluate(() => App.dialogEnd());

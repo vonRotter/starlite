@@ -64,6 +64,17 @@ const SAME = new Set(['Bolt', 'Normal', 'Start!', 'Pause', 'Pause (P)', 'Hold', 
   });
   for (const n of untranslated) if (!SAME.has(n)) bad.push(`data: ${n}`);
 
+  // every text the code asks for, also the ones that only come up in the middle of a mission
+  const asked = await page.evaluate(async () => {
+    const miss = [];
+    for (const s of document.querySelectorAll('script[src^="js/"]:not([src$="lang.js"])')) {
+      const src = await (await fetch(s.src)).text();
+      for (const m of src.matchAll(/\bTR\(\s*'((?:[^'\\]|\\.)*)'/g)) { const k = m[1].replace(/\\(.)/g, '$1'); if (!(k in EN)) miss.push(k); }
+    }
+    return miss;
+  });
+  for (const n of asked) if (NORSK.test(n) || !SAME.has(n)) bad.push(`code: ${n}`);
+
   await page.click('#m-howto'); await look('howto');
   await page.click('#h-back');
   await page.click('#m-story'); await look('campaign');

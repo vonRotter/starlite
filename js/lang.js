@@ -85,19 +85,23 @@ const EN = {
   '3. Samle krystaller': '3. Gather crystals',
   'Byggerne samler krystaller av seg selv. Krystaller bruker du til å bygge hus og lage soldater.': 'Your builders gather crystals by themselves. You use crystals to build houses and make soldiers.',
   '4. Bygg': '4. Build',
-  'Velg en bygger, trykk på en bygning nede til høyre, og klikk der den skal stå. Byggeren går dit og setter i gang.': 'Pick a builder, press a building at the bottom right, and click where it should stand. The builder walks there and starts.',
+  'Velg en bygger, trykk på en bygning nede til høyre, og klikk der den skal stå, på din egen farge. Byggeren går dit og setter i gang.': 'Pick a builder, press a building at the bottom right, and click where it should stand, on your own colour. The builder walks there and starts.',
   '5. Utvid': '5. Spread out',
   'Bygg en ny base ved et krystallfelt et annet sted på kartet. Da får du mer krystaller og kan bygge der også.': 'Build a new base by a crystal field somewhere else on the map. Then you get more crystals and can build there too.',
   '6. Forsk': '6. Research',
   'Bygg Fargelab (eller det ditt folk har) for å forske fram sterkere maling og drakter, og for å lage en kjempeenhet.': 'Build a Colour Lab (or what your people have) to research stronger paint and suits, and to make a giant unit.',
-  '7. Maling': '7. Paint',
-  'Alt du treffer blir malt i din farge. På din egen farge går du fortere!': 'Everything you hit gets painted in your colour. On your own colour you walk faster!',
-  '8. Vinn': '8. Win',
+  '7. Slåss på din egen farge': '7. Fight on your own colour',
+  'Der går du fortere, tåler mer, og blir frisk igjen. På fiendens farge er du tregere og svakere. Den blanke malingen er din, den stripete er fiendens.': "There you walk faster, can take more, and get well again. On the enemy's colour you are slower and weaker. The glossy paint is yours, the striped paint is the enemy's.",
+  '8. Mal før du angriper': '8. Paint before you attack',
+  'Bare malere kan male over fiendens farge: rullebilen, spyttsneglen, stjerneseileren og tåkeskyen. Velg en, og trykk «Mal her» (M).': 'Only painters can paint over the enemy\'s colour: the Roller Car, the Spit Snail, the Star Sailor, and the Fog Cloud. Pick one, and press "Paint here" (M).',
+  '9. Ta fargekildene': '9. Take the colour springs',
+  'Mal bakken rundt en fargekilde, så gir den deg krystaller så lenge fargen er din.': 'Paint the ground around a colour spring, and it gives you crystals for as long as the colour is yours.',
+  '10. Vinn': '10. Win',
   'Mal over alle bygningene til fienden. Da blir de glade og fargerike igjen!': 'Paint over all of the enemy\'s buildings. Then they become happy and colourful again!',
   'HOWTO_KEYS': '<b>Always:</b> <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or the arrow keys move the map · the mouse wheel zooms · ' +
     '<kbd>Space</kbd> to your bases · <kbd>F1</kbd> idle builder · <kbd>F2</kbd> all soldiers · <kbd>Esc</kbd> cancel · <kbd>P</kbd> pause.<br>' +
     '<b>StarCraft controls:</b> left-click picks · right-click goes, attacks, and gathers · <kbd>Q</kbd> attack-move · <kbd>X</kbd> stop · ' +
-    '<kbd>H</kbd> hold position · <kbd>Shift</kbd> queues orders · <kbd>Ctrl</kbd>+<kbd>1</kbd>–<kbd>9</kbd> saves a group, <kbd>1</kbd>–<kbd>9</kbd> picks it · ' +
+    '<kbd>H</kbd> hold position · <kbd>M</kbd> paint here · <kbd>Shift</kbd> queues orders · <kbd>Ctrl</kbd>+<kbd>1</kbd>–<kbd>9</kbd> saves a group, <kbd>1</kbd>–<kbd>9</kbd> picks it · ' +
     'the letter on each button is its shortcut.<br>' +
     '<b>Simple controls:</b> click the ground to go and fight · right-click goes without fighting · <kbd>1</kbd>–<kbd>9</kbd> press the buttons.<br>' +
     'Switch controls in the menu or in the pause menu. On a tablet: drag with one finger to move the map.',

@@ -215,16 +215,18 @@ const App = {
       ${tip('1. Velg', 'Klikk på en soldat for å velge den. Dra en firkant rundt mange soldater for å velge alle sammen.', Art.icon('unit', 'malersoldat', P, 64))}
       ${tip('2. Gå og mal', 'Høyreklikk på bakken for å gå dit, eller på en fiende for å angripe. Trykk Q og klikk for å slåss med alt på veien.', Art.icon('unit', 'rullebil', P, 64))}
       ${tip('3. Samle krystaller', 'Byggerne samler krystaller av seg selv. Krystaller bruker du til å bygge hus og lage soldater.', Art.icon('unit', 'byggebot', P, 64))}
-      ${tip('4. Bygg', 'Velg en bygger, trykk på en bygning nede til høyre, og klikk der den skal stå. Byggeren går dit og setter i gang.', Art.icon('building', 'kaserne', P, 64))}
+      ${tip('4. Bygg', 'Velg en bygger, trykk på en bygning nede til høyre, og klikk der den skal stå, på din egen farge. Byggeren går dit og setter i gang.', Art.icon('building', 'kaserne', P, 64))}
       ${tip('5. Utvid', 'Bygg en ny base ved et krystallfelt et annet sted på kartet. Da får du mer krystaller og kan bygge der også.', Art.icon('building', 'stjernestasjon', P, 64))}
       ${tip('6. Forsk', 'Bygg Fargelab (eller det ditt folk har) for å forske fram sterkere maling og drakter, og for å lage en kjempeenhet.', Art.icon('unit', 'malerrobot', P, 64))}
-      ${tip('7. Maling', 'Alt du treffer blir malt i din farge. På din egen farge går du fortere!', Art.icon('unit', 'ballongflyer', P, 64))}
-      ${tip('8. Vinn', 'Mal over alle bygningene til fienden. Da blir de glade og fargerike igjen!', Art.icon('building', 'skyslottet', 'grey', 64))}
+      ${tip('7. Slåss på din egen farge', 'Der går du fortere, tåler mer, og blir frisk igjen. På fiendens farge er du tregere og svakere. Den blanke malingen er din, den stripete er fiendens.', Art.icon('unit', 'ballongflyer', P, 64))}
+      ${tip('8. Mal før du angriper', 'Bare malere kan male over fiendens farge: rullebilen, spyttsneglen, stjerneseileren og tåkeskyen. Velg en, og trykk «Mal her» (M).', Art.icon('unit', 'spyttsnegl', 'pink', 64))}
+      ${tip('9. Ta fargekildene', 'Mal bakken rundt en fargekilde, så gir den deg krystaller så lenge fargen er din.', Art.icon('unit', 'stjerneseiler', 'teal', 64))}
+      ${tip('10. Vinn', 'Mal over alle bygningene til fienden. Da blir de glade og fargerike igjen!', Art.icon('building', 'skyslottet', 'grey', 64))}
       </div>
       <div class="keys">${LANG === 'en' ? TR('HOWTO_KEYS') : `<b>Alltid:</b> <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> eller piltaster flytter kartet · musehjulet zoomer ·
       <kbd>Mellomrom</kbd> til basene dine · <kbd>F1</kbd> ledig bygger · <kbd>F2</kbd> alle soldater · <kbd>Esc</kbd> avbryt · <kbd>P</kbd> pause.<br>
       <b>StarCraft-styring:</b> venstreklikk velger · høyreklikk går, angriper og samler · <kbd>Q</kbd> angrip-gå · <kbd>X</kbd> stopp ·
-      <kbd>H</kbd> hold posisjon · <kbd>Shift</kbd> legger ordre i kø · <kbd>Ctrl</kbd>+<kbd>1</kbd>–<kbd>9</kbd> lagrer gruppe, <kbd>1</kbd>–<kbd>9</kbd> velger den ·
+      <kbd>H</kbd> hold posisjon · <kbd>M</kbd> mal her · <kbd>Shift</kbd> legger ordre i kø · <kbd>Ctrl</kbd>+<kbd>1</kbd>–<kbd>9</kbd> lagrer gruppe, <kbd>1</kbd>–<kbd>9</kbd> velger den ·
       bokstaven på hver knapp er snarveien.<br>
       <b>Enkel styring:</b> klikk på bakken for å gå og slåss · høyreklikk går uten å slåss · <kbd>1</kbd>–<kbd>9</kbd> trykker knappene.<br>
       Du bytter styring i menyen eller i pausen. På nettbrett: dra med én finger for å flytte kartet.`}</div></div>

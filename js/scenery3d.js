@@ -199,7 +199,7 @@ const GROUND_FRAG = /* glsl */ `
     diffuseColor.rgb = mix(diffuseColor.rgb, wc, wet);
     tilt = mix(tilt, (r1 + r2 - 1.0) * 0.5, wet);
     rough = mix(rough, 0.09 + foam * 0.3, wet);
-    glow = mix(glow, wc * 0.16 + vec3(smoothstep(0.93, 1.0, net * r2.y * 1.55)) * 0.5, wet);
+    glow = mix(glow, wc * 0.34 + vec3(smoothstep(0.93, 1.0, net * r2.y * 1.55)) * 0.5, wet);
   }
 
   // --- the rim outside the map: bare rock
