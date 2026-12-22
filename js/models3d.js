@@ -30,6 +30,14 @@ export const GEO = {
   disc: new THREE.CylinderGeometry(1, 1, 1, 32),
 };
 for (const g of Object.values(GEO)) g.computeBoundingSphere();
+// Small parts and outlines use coarser versions of the same shapes: at their size on the screen nobody can tell.
+const COARSE = new Map([
+  [GEO.sphere, new THREE.SphereGeometry(1, 14, 9)], [GEO.hemi, new THREE.SphereGeometry(1, 16, 6, 0, PI * 2, 0, PI / 2)],
+  [GEO.cyl, new THREE.CylinderGeometry(1, 1, 1, 12)], [GEO.box, new RoundedBoxGeometry(1, 1, 1, 1, 0.16)],
+  [GEO.torus, new THREE.TorusGeometry(1, 0.25, 7, 20)], [GEO.thinTorus, new THREE.TorusGeometry(1, 0.12, 6, 20)],
+  [GEO.capsule, new THREE.CapsuleGeometry(0.5, 1, 3, 9)], [GEO.cone, new THREE.ConeGeometry(1, 1, 12)],
+]);
+for (const g of COARSE.values()) g.computeBoundingSphere();
 
 const geoCache = new Map();
 function cached(key, make) {
@@ -86,11 +94,95 @@ export function mat(color, o = {}) {
 }
 export const outlineMat = new THREE.MeshBasicMaterial({ color: OUT, side: THREE.BackSide });
 
+// One material for everything that has been baked together (see bake): colour, roughness, and glow live in the
+// vertices. A soft rim of light makes the figures stand out from the ground.
+export const bakedMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3 });
+bakedMat.onBeforeCompile = (sh) => {
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aMat;\nvarying vec2 vMat;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMat = aMat;');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vMat;')
+    .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vMat.x;')
+    .replace('#include <emissivemap_fragment>', `totalEmissiveRadiance += diffuseColor.rgb * vMat.y;
+      float rimL = 1.0 - clamp(abs(normalize(vNormal).z), 0.0, 1.0);
+      totalEmissiveRadiance += (diffuseColor.rgb * 0.55 + 0.12) * rimL * rimL * rimL;`);
+};
+
+const bakeCache = new Map();
+/**
+ * Joins all the parts of a model that never move on their own into one mesh and one outline per group, so that a
+ * figure costs a few draw calls instead of thirty. `moving` are the meshes the animation code moves by itself.
+ */
+function bake(root, moving, key) {
+  const groups = [];
+  (function walk(o) { if (o.isGroup) { groups.push(o); for (const c of o.children) walk(c); } })(root);
+  let made = bakeCache.get(key);
+  if (!made) {
+    made = groups.map((g) => {
+      const body = [], line = [];
+      for (const m of g.children) {
+        if (!canBake(m, moving)) continue;
+        m.updateMatrix();
+        body.push([m.geometry, m.matrix, m.material]);
+        for (const o of m.children) if (o.userData.isOutline) { o.updateMatrix(); line.push([o.geometry, new THREE.Matrix4().multiplyMatrices(m.matrix, o.matrix), null]); }
+      }
+      return { body: body.length ? join(body) : null, line: line.length ? join(line) : null };
+    });
+    bakeCache.set(key, made);
+  }
+  groups.forEach((g, i) => {
+    for (const m of g.children.slice()) if (canBake(m, moving)) g.remove(m);
+    const { body, line } = made[i];
+    if (body) { const m = new THREE.Mesh(body, bakedMat); m.castShadow = true; m.receiveShadow = true; g.add(m); }
+    if (line) { const m = new THREE.Mesh(line, outlineMat); m.userData.isOutline = true; g.add(m); }
+  });
+}
+const canBake = (m, moving) => m.isMesh && !moving.has(m) && m.material.isMeshStandardMaterial && !m.material.transparent;
+/** One geometry out of many: list of [geometry, matrix, material or null for outlines]. */
+export function join(list) {
+  let nv = 0, ni = 0;
+  const gs = list.map(([geo, mx, mt]) => {
+    let g = geo;
+    if (mt && mt.flatShading && g.index) g = g.toNonIndexed();
+    g = g.clone().applyMatrix4(mx);
+    if (mt && mt.flatShading) g.computeVertexNormals();
+    nv += g.attributes.position.count;
+    ni += g.index ? g.index.count : g.attributes.position.count;
+    return g;
+  });
+  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Float32Array(nv * 3), am = new Float32Array(nv * 2), idx = new Uint32Array(ni);
+  let v = 0, k = 0;
+  gs.forEach((g, n) => {
+    const mt = list[n][2], c = g.attributes.position.count;
+    pos.set(g.attributes.position.array, v * 3);
+    nor.set(g.attributes.normal.array, v * 3);
+    if (mt) for (let i = v; i < v + c; i++) {
+      col[i * 3] = mt.color.r; col[i * 3 + 1] = mt.color.g; col[i * 3 + 2] = mt.color.b;
+      am[i * 2] = mt.roughness; am[i * 2 + 1] = mt.emissiveIntensity;
+    }
+    if (g.index) for (let i = 0; i < g.index.count; i++) idx[k++] = g.index.array[i] + v;
+    else for (let i = 0; i < c; i++) idx[k++] = i + v;
+    v += c;
+  });
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  if (list[0][2]) { out.setAttribute('color', new THREE.BufferAttribute(col, 3)); out.setAttribute('aMat', new THREE.BufferAttribute(am, 2)); }
+  out.setIndex(new THREE.BufferAttribute(idx, 1));
+  out.computeBoundingSphere();
+  return out;
+}
+/** The meshes among the animated parts (groups move as a whole and can be baked inside). */
+function movers(P) {
+  const s = new Set();
+  for (const v of Object.values(P)) for (const m of Array.isArray(v) ? v : [v]) if (m && m.isMesh) s.add(m);
+  return s;
+}
+
 // Adds an inverted-hull outline of world thickness w to mesh m.
 function outline(m, w) {
   const r = m.geometry.boundingSphere.radius || 1;
   const s = m.scale;
-  const o = new THREE.Mesh(m.geometry, outlineMat);
+  const o = new THREE.Mesh(COARSE.get(m.geometry) || m.geometry, outlineMat);
   o.scale.set(1 + w / (r * Math.abs(s.x)), 1 + w / (r * Math.abs(s.y)), 1 + w / (r * Math.abs(s.z)));
   o.castShadow = false;
   o.userData.isOutline = true;
@@ -98,7 +190,9 @@ function outline(m, w) {
 }
 
 // p: {x,y,z, s (uniform) | sc:[x,y,z], rx,ry,rz, ow (outline width, 0 = none), shadow}
-function part(parent, geo, material, p = {}) {
+export function part(parent, geo, material, p = {}) {
+  const big = p.sc ? Math.max(p.sc[0], p.sc[1], p.sc[2]) : p.s || 1;
+  if (big < (geo === GEO.box ? 26 : 7) && COARSE.has(geo)) geo = COARSE.get(geo);
   const m = new THREE.Mesh(geo, material);
   m.position.set(p.x || 0, p.y || 0, p.z || 0);
   if (p.sc) m.scale.set(p.sc[0], p.sc[1], p.sc[2]);
@@ -112,7 +206,7 @@ function part(parent, geo, material, p = {}) {
   return m;
 }
 
-function group(parent, p = {}) {
+export function group(parent, p = {}) {
   const g = new THREE.Group();
   g.position.set(p.x || 0, p.y || 0, p.z || 0);
   g.rotation.set(p.rx || 0, p.ry || 0, p.rz || 0);
@@ -177,7 +271,11 @@ U.malersoldat = (root, c, grump) => {
   part(b, GEO.sphere, mat('#ffffff'), { y: 21, s: 7.5 });
   part(b, GEO.sphere, mat(c.light), { x: 3.6, y: 20.5, sc: [4.4, 5, 6.2], ow: 0 });
   eyes(b, 6.6, 21.2, 2.5, 2.3, grump);
-  part(b, GEO.sphere, mat(c.main), { x: -3, y: 29.5, s: 2.2 });
+  // a team-coloured cap with a brush in it, and a tank of paint on the back
+  part(b, GEO.hemi, mat(c.main, { rough: 0.15 }), { x: -0.6, y: 22.4, sc: [8.4, 7, 8.4] });
+  part(b, GEO.box, mat(c.main), { x: 6.5, y: 23.4, sc: [6, 1.6, 11], ow: 0.8 });
+  part(b, GEO.cone, mat('#ffffff'), { x: -3.5, y: 33, sc: [2.4, 8, 2.4], rz: 0.35, ow: 1 });
+  part(b, GEO.capsule, mat(c.light, { rough: 0.1, glow: 0.15 }), { x: -7.5, y: 13, sc: [7.5, 6.5, 9] });
   const w = group(b, { x: 4, y: 11, z: 5 });
   part(w, GEO.box, mat('#5a5a78'), { x: 6, sc: [14, 4, 4] });
   part(w, GEO.sphere, mat(c.light), { x: -1, y: 2.5, s: 4 });
@@ -236,6 +334,10 @@ U.sprettbille = (root, c, grump) => {
   part(b, GEO.box, mat('#2a2440'), { y: 14.6, sc: [17, 0.8, 1], ow: 0 });
   for (const [x, y, z] of [[-3, 13.4, 3.5], [2, 13.2, -3.5], [-6, 11, -4]]) part(b, GEO.sphere, mat(c.light), { x, y, z, s: 1.9, ow: 0 });
   part(b, GEO.sphere, mat(DARK), { x: 9, y: 7, s: 5 });
+  for (const z of [-1, 1]) { // long feelers with a ball on the tip
+    part(b, GEO.cyl, mat(DARK), { x: 11.5, y: 15, z: z * 3, sc: [0.7, 9, 0.7], rz: -0.5, rx: z * 0.35, ow: 0 });
+    part(b, GEO.sphere, mat(c.light, { glow: 0.3 }), { x: 14, y: 19.5, z: z * 4.6, s: 2.1, ow: 0.9 });
+  }
   eyes(b, 12, 9, 2.4, 2.3, grump);
   return P;
 };
@@ -285,9 +387,13 @@ U.lysvokter = (root, c, grump) => {
   part(b, GEO.torus, mat('#ffd23f', { rough: 0.15 }), { y: 16, s: 8.2, rx: PI / 2, ow: 0 });
   part(b, GEO.octa, mat(c.light, { flat: true }), { y: 25, sc: [6, 8, 6] });
   eyes(b, 4.3, 25, 2.2, 2.1, grump);
+  // shoulders, a cape, and a tall sword of light
+  for (const z of [-1, 1]) part(b, GEO.octa, mat(c.main, { flat: true, rough: 0.12 }), { y: 18.5, z: z * 9, sc: [4.5, 5, 4] });
+  part(b, GEO.cone, mat(c.dark), { x: -6, y: 10, sc: [4, 19, 9], ow: 1 });
   const w = group(b, { x: 6, y: 12, z: 8 });
-  part(w, GEO.box, mat('#5a5a78'), { sc: [3, 3.5, 3] });
-  part(w, GEO.box, mat(c.light, { glow: 0.9 }), { y: 11, sc: [2.2, 19, 1.2], ow: 0.8 });
+  part(w, GEO.box, mat(YELLOW), { y: 2.6, sc: [3, 2, 8], ow: 0.8 });
+  part(w, GEO.box, mat('#5a5a78'), { sc: [3, 4, 3] });
+  part(w, GEO.octa, mat(c.light, { glow: 0.9 }), { y: 16, sc: [2.6, 14, 1.8], ow: 1 });
   P.weapon = w; P.sword = true;
   return P;
 };
@@ -320,6 +426,20 @@ U.stjerneseiler = (root, c, grump) => {
   return P;
 };
 
+// A little crystal child: big eyes, a soft glow, and a scarf.
+U.glim = (root, c) => {
+  const b = group(root), P = { body: b, float: true };
+  part(b, GEO.octa, mat(c.light, { flat: true, rough: 0.08, glow: 0.5 }), { y: 13, sc: [8.5, 13, 8.5] });
+  part(b, GEO.octa, mat('#ffffff', { flat: true, rough: 0.08, glow: 0.4 }), { x: -3, y: 21, z: -5, sc: [2.6, 6, 2.6], rx: -0.4 });
+  part(b, GEO.octa, mat('#ffffff', { flat: true, rough: 0.08, glow: 0.4 }), { x: -3, y: 21, z: 5, sc: [2.6, 6, 2.6], rx: 0.4 });
+  part(b, GEO.torus, mat('#ff5fa8'), { y: 8.5, sc: [6.6, 6.6, 7], rx: PI / 2, ow: 0.9 });
+  part(b, GEO.box, mat('#ff5fa8'), { x: -7, y: 6, z: 2, sc: [3, 8, 2.4], rz: -0.5, ow: 0.9 });
+  eyes(b, 6, 14.5, 3.1, 3.1, false);
+  P.orbit = group(b, { y: 14 });
+  for (let i = 0; i < 3; i++) { const a = (i / 3) * PI * 2; part(P.orbit, starGeo(5, 0.46, 2.6, 1), mat('#ffe14d', { glow: 0.7 }), { x: Math.cos(a) * 14, y: i * 2 - 2, z: Math.sin(a) * 14, ow: 0.6 }); }
+  return P;
+};
+
 U.stovsuger = (root, c) => {
   const b = group(root), P = { body: b };
   part(b, GEO.cyl, mat(c.dark), { y: 3, sc: [12, 5, 12] });
@@ -336,6 +456,10 @@ U.stovdott = (root, c) => {
   for (const z of [-4, 4]) part(b, GEO.sphere, mat(DARK), { x: 2, y: 1.6, z, sc: [3.5, 2, 2.6], ow: 0.8 });
   part(b, GEO.ico, mat(c.main, { flat: true, rough: 0.6 }), { y: 11, s: 10.5 });
   part(b, GEO.ico, mat(c.main, { flat: true, rough: 0.6 }), { y: 11, s: 10, ry: 0.6, rx: 0.5, ow: 0 });
+  for (let i = 0; i < 9; i++) { // messy tufts all over
+    const a = i * 2.4, h = 0.15 + (i % 3) * 0.38, k = Math.cos(h);
+    part(b, GEO.cone, mat(i % 2 ? c.light : c.main, { rough: 0.7 }), { x: Math.cos(a) * k * 10 - 2, y: 11 + Math.sin(h) * 10, z: Math.sin(a) * k * 10, sc: [2.6, 7, 2.6], rx: Math.sin(a) * k * 1.4, rz: -Math.cos(a) * k * 1.4, ow: 0.9 });
+  }
   eyes(b, 8.2, 13, 3.4, 3, true);
   return P;
 };
@@ -433,6 +557,7 @@ export function buildUnit(type, c, grump) {
   const root = new THREE.Group();
   root.userData.ow = 1.5;
   const P = (U[type] || U.malersoldat)(root, c, grump);
+  bake(root, movers(P), `u|${type}|${c.main}|${!!grump}`);
   return { obj: root, parts: P };
 }
 
@@ -709,11 +834,77 @@ B.taakelab = (g, c, S) => {
   return P;
 };
 
+// --- the parts of the Grey Machine ---
+const STEEL = '#6d7282', BOLT = '#3b3f52';
+B.graakanon = (g, c, S) => {
+  const P = {};
+  part(g, GEO.hex, mat(STEEL), { y: 7, sc: [44, 14, 44] });
+  for (let i = 0; i < 6; i++) { const a = (i / 6) * PI * 2 + PI / 6; part(g, GEO.sphere, mat(BOLT), { x: Math.cos(a) * 36, y: 15, z: Math.sin(a) * 36, s: 4, ow: 0.8 }); }
+  part(g, GEO.cyl, mat(c.dark), { y: 24, sc: [24, 24, 24] });
+  const t = group(g, { y: 46 });
+  part(t, GEO.sphere, mat(c.main), { s: 25 });
+  for (const z of [-11, 11]) {
+    part(t, GEO.cyl, mat(BOLT), { x: 30, z, sc: [8, 34, 8], rz: PI / 2 });
+    part(t, GEO.torus, mat(STEEL), { x: 47, z, s: 8.4, ry: PI / 2, ow: 1 });
+    part(t, GEO.disc, mat('#ff6a4d', { glow: 0.9 }), { x: 47.2, z, sc: [6, 1, 6], rz: PI / 2, ow: 0 });
+  }
+  part(t, GEO.sphere, mat('#ffce3a', { glow: 0.7 }), { x: 14, y: 19, s: 7 });
+  P.turret = t;
+  return P;
+};
+B.stovsugermunn = (g, c, S) => {
+  const P = {};
+  part(g, GEO.hex, mat(STEEL), { y: 7, sc: [46, 14, 46] });
+  part(g, cylT(40, 24, 20), mat(c.main), { y: 34, sc: [1, 42, 1] });
+  part(g, GEO.torus, mat(BOLT), { y: 56, s: 38, rx: PI / 2 });
+  part(g, GEO.disc, mat('#1b1830', { rough: 0.8 }), { y: 57, sc: [32, 2, 32], ow: 0 });
+  P.swirl2 = group(g, { y: 59 });
+  for (let i = 0; i < 4; i++) { const a = (i / 4) * PI * 2; part(P.swirl2, GEO.box, mat('#b9bdc9'), { x: Math.cos(a) * 17, z: Math.sin(a) * 17, sc: [28, 1.6, 6], ry: -a + 0.5, ow: 0.8 }); }
+  eyes(g, 33, 34, 13, 7, true, 'z');
+  for (const x of [-50, 50]) part(g, GEO.torus, mat(BOLT), { x: x * 0.86, y: 22, s: 13, ow: 1.4 });
+  return P;
+};
+B.graakjerne = (g, c, S) => {
+  const P = { smoke: [], smokeAt: [44, 116, -30] };
+  part(g, GEO.hex, mat(STEEL), { y: 8, sc: [66, 16, 66] });
+  part(g, GEO.box, mat(c.main), { y: 46, sc: [92, 62, 76] });
+  part(g, GEO.box, mat(c.dark), { y: 82, sc: [70, 16, 60] });
+  part(g, GEO.hemi, mat(STEEL), { y: 88, sc: [30, 26, 28] });
+  for (const x of [-44, 44]) { part(g, GEO.cyl, mat(BOLT), { x, y: 88, z: -30, sc: [9, 56, 9] }); part(g, GEO.torus, mat(STEEL), { x, y: 116, z: -30, s: 9.5, rx: PI / 2, ow: 1 }); }
+  for (const x of [-1, 1]) { P[x < 0 ? 'gearL' : 'gearR'] = part(g, starGeo(10, 0.76, 24, 7), mat('#8b90a3', { rough: 0.25 }), { x: x * 54, y: 42, z: 26 }); }
+  // the grey heart itself, behind a round window
+  part(g, GEO.torus, mat(BOLT), { y: 38, z: 38, s: 19, ow: 1.4 });
+  P.pulse = part(g, GEO.sphere, mat('#ff5f86', { glow: 0.55, rough: 0.1 }), { y: 38, z: 38, sc: [16, 16, 8], ow: 0 });
+  eyes(g, 39, 68, 18, 10, true, 'z');
+  part(g, GEO.box, mat('#2a2440'), { y: 14, z: 39, sc: [44, 5, 3], ow: 0 });
+  for (let i = -2; i <= 2; i++) part(g, GEO.box, mat('#ffffff'), { x: i * 8.5, y: 14, z: 40.5, sc: [6, 5, 2], ow: 0 });
+  for (let i = 0; i < 3; i++) {
+    const m = new THREE.Mesh(GEO.sphere, new THREE.MeshStandardMaterial({ color: '#d0d3da', roughness: 0.6, transparent: true, opacity: 0.9, depthWrite: false }));
+    g.add(m); P.smoke.push(m);
+  }
+  return P;
+};
+
+// A spring of colour: a stone basin with a bubbling heart. The pool takes the colour of its owner.
+export function buildSpring() {
+  const root = new THREE.Group();
+  root.userData.ow = 1.6;
+  part(root, GEO.cyl, mat('#cfc8e2', { rough: 0.5 }), { y: 4, sc: [27, 8, 27] });
+  part(root, GEO.torus, mat('#eee9f8', { rough: 0.4 }), { y: 9, sc: [24, 24, 20], rx: PI / 2 });
+  for (let i = 0; i < 7; i++) { const a = (i / 7) * PI * 2 + 0.3; part(root, GEO.dodeca, mat(i % 2 ? '#b8b0cf' : '#d9d3ea', { flat: true, rough: 0.6 }), { x: Math.cos(a) * 28, y: 4, z: Math.sin(a) * 28, sc: [7, 6 + (i % 3) * 2, 6], ry: a * 2 }); }
+  const pool = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.05, emissive: '#ffffff', emissiveIntensity: 0.25 });
+  const disc = part(root, GEO.disc, pool, { y: 10, sc: [22, 3, 22], ow: 0 });
+  const blob = part(root, GEO.sphere, pool, { y: 14, s: 8, ow: 1.4 });
+  bake(root, new Set([disc, blob]), 'spring');
+  return { obj: root, pool, blob };
+}
+
 export function buildBuilding(type, c, grump) {
   const root = new THREE.Group();
   root.userData.ow = 2.2;
   const S = BUILDINGS[type].size * TILE;
   const P = (B[type] || B.kaserne)(root, c, S, grump) || {};
+  bake(root, movers(P), `b|${type}|${c.main}|${!!grump}`);
   return { obj: root, parts: P };
 }
 

@@ -1,36 +1,15 @@
 // three.js renderer: a glossy, toy-like 2.5D view of the game.
 // The simulation is unchanged; this file only mirrors game state into a 3D
-// scene every frame. A fixed orthographic camera looks down at 55 degrees, so
-// screen x is world x and screen y is world y squashed by sin(55).
+// scene every frame. A fixed orthographic camera looks down at 40 degrees, so
+// screen x is world x and screen y is world y squashed by sin(40).
 import * as THREE from 'three';
 import { RoomEnvironment } from '../vendor/three/addons/RoomEnvironment.js';
-import { GEO, mat, outlineMat, buildUnit, buildBuilding, buildCrystal } from './models3d.js';
+import { GEO, mat, outlineMat, buildUnit, buildBuilding, buildCrystal, buildSpring } from './models3d.js';
+import { Scenery, LOOK, skyTexture } from './scenery3d.js';
 
 const PITCH = (40 * Math.PI) / 180;
 const UNIT_SCALE = 1.6; // units are drawn larger than their collision size, so children can see who is who
 
-/** The space around the floating island: a deep purple gradient, soft nebulas, and stars (screen-sized, fixed). */
-function starSky() {
-  const c = document.createElement('canvas');
-  c.width = 1024; c.height = 640;
-  const x = c.getContext('2d'), rng = makeRng(7);
-  const g = x.createLinearGradient(0, 0, 0, c.height);
-  g.addColorStop(0, '#1d1740'); g.addColorStop(0.55, '#2b2152'); g.addColorStop(1, '#3a2563');
-  x.fillStyle = g; x.fillRect(0, 0, c.width, c.height);
-  for (const [cx, cy, r, col] of [[180, 140, 260, 'rgba(255,61,165,0.07)'], [820, 420, 300, 'rgba(0,196,180,0.07)'], [560, 90, 200, 'rgba(155,77,255,0.09)']]) {
-    const n = x.createRadialGradient(cx, cy, 0, cx, cy, r);
-    n.addColorStop(0, col); n.addColorStop(1, 'rgba(0,0,0,0)');
-    x.fillStyle = n; x.fillRect(0, 0, c.width, c.height);
-  }
-  for (let i = 0; i < 260; i++) {
-    const s = rng() < 0.08 ? 2.4 : rng() < 0.3 ? 1.6 : 1;
-    x.fillStyle = `rgba(255,255,255,${0.35 + rng() * 0.6})`;
-    x.beginPath(); x.arc(rng() * c.width, rng() * c.height, s, 0, Math.PI * 2); x.fill();
-  }
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
 const SIN = Math.sin(PITCH), COS = Math.cos(PITCH);
 
 function webglSupported() {
@@ -59,6 +38,33 @@ const flatCircle = new THREE.CircleGeometry(1, 28).rotateX(-Math.PI / 2);
 const flatPlane = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
 const ringGeo = new THREE.RingGeometry(0.82, 1, 48).rotateX(-Math.PI / 2);
 const thinRingGeo = new THREE.RingGeometry(0.97, 1, 96).rotateX(-Math.PI / 2);
+/** A round soft spot of light (or shade), and a round blob with a clear edge. */
+function spotTexture(stops) {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+  for (const [k, a] of stops) g.addColorStop(k, `rgba(255,255,255,${a})`);
+  x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+const spots = {
+  soft: spotTexture([[0, 0.9], [0.45, 0.55], [1, 0]]),
+  halo: spotTexture([[0, 0.12], [0.55, 0.3], [0.78, 1], [0.86, 0.9], [1, 0]]),
+};
+// A bubble or dome of light: clear in the middle, bright at the rim.
+const bubbleMat = (color, power, base) => new THREE.ShaderMaterial({
+  uniforms: { c: { value: new THREE.Color(color) }, p: { value: power }, b: { value: base }, t: { value: 0 } }, transparent: true, depthWrite: false,
+  vertexShader: 'varying vec3 n; varying vec3 q; void main() { n = normalize(normalMatrix * normal); q = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: 'uniform vec3 c; uniform float p, b, t; varying vec3 n; varying vec3 q; void main() { float r = pow(1.0 - abs(normalize(n).z), p); float w = 0.5 + 0.5 * sin(q.y * 9.0 + t * 2.0 + sin(q.x * 6.0 + t)); gl_FragColor = vec4(mix(c, vec3(1.0), r * 0.6), b + r * 0.85 + w * 0.08); }',
+});
+// A pillar of light that fades upwards.
+const beamMat = (color, a) => new THREE.ShaderMaterial({
+  uniforms: { c: { value: new THREE.Color(color) }, a: { value: a } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+  vertexShader: 'varying float h; void main() { h = uv.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: 'uniform vec3 c; uniform float a; varying float h; void main() { gl_FragColor = vec4(c * a * pow(1.0 - h, 1.6), 1.0); }',
+});
+const tubeGeo = new THREE.CylinderGeometry(1, 1, 1, 24, 1, true).translate(0, 0.5, 0);
+const waveGeo = new THREE.RingGeometry(0.8, 1, 64).rotateX(-Math.PI / 2);
 const basicMat = (color, opacity) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false });
 
 class Renderer3D {
@@ -77,11 +83,12 @@ class Renderer3D {
     gl.shadowMap.enabled = true;
     gl.shadowMap.type = THREE.PCFSoftShadowMap;
     this.scene = new THREE.Scene();
-    this.scene.background = starSky();
+    this.skies = {};
     this.envTex = setupLook(gl, this.scene);
 
     this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 10, 8000);
-    this.scene.add(new THREE.HemisphereLight('#ffffff', '#6a5a98', 1.0));
+    this.hemi = new THREE.HemisphereLight('#ffffff', '#6a5a98', 1.0);
+    this.scene.add(this.hemi);
     const sun = this.sun = new THREE.DirectionalLight('#fff3dc', 2.3);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
@@ -110,8 +117,28 @@ class Renderer3D {
     this.rings = []; this.discs = []; this.thinRings = []; this.expMarks = [];
 
     const instMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.18 });
-    this.projMesh = new THREE.InstancedMesh(GEO.sphere, instMat, 400);
-    this.partMesh = new THREE.InstancedMesh(GEO.sphere, instMat, 900);
+    const drop = new THREE.SphereGeometry(1, 10, 7);
+    this.projMesh = new THREE.InstancedMesh(drop, instMat, 400);
+    this.projLine = new THREE.InstancedMesh(drop, outlineMat, 400);
+    this.partMesh = new THREE.InstancedMesh(drop, instMat, 900);
+    this.projLine.count = 0; this.projLine.frustumCulled = false; this.fx.add(this.projLine);
+    // Flat spots under the units: a glow on their own colour, a murky ring on the enemy's, and always a ring in the
+    // team's colour. `far` is the round shade used when real shadows are switched off.
+    const flatInst = (map, n, o) => {
+      const m = new THREE.InstancedMesh(flatPlane, new THREE.MeshBasicMaterial(Object.assign({ map, transparent: true, depthWrite: false }, o)), n);
+      m.setColorAt(0, new THREE.Color('#ffffff')); m.count = 0; m.frustumCulled = false; m.renderOrder = 2;
+      this.fx.add(m);
+      return m;
+    };
+    this.shadeSpots = flatInst(spots.soft, 400, { opacity: 0.4, color: '#1d1438' });
+    this.teamSpots = flatInst(spots.halo, 400, { opacity: 0.75 });
+    this.glowSpots = flatInst(spots.soft, 400, { blending: THREE.AdditiveBlending });
+    this.murkSpots = flatInst(spots.soft, 400, { opacity: 0.75 });
+    this.rain = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.7, 0.7, 20, 4), basicMat('#a9d2ff', 0.75), 700);
+    this.rain.count = 0; this.rain.frustumCulled = false; this.fx.add(this.rain);
+    this.waves = []; this.sprites = new Map();
+    this.quality = 2; this.slow = 0; this.shakeT = 0;
+    this.calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     for (const m of [this.projMesh, this.partMesh]) {
       m.setColorAt(0, new THREE.Color('#ffffff'));
       m.count = 0;
@@ -151,7 +178,8 @@ class Renderer3D {
   }
 
   resize(w, h) {
-    this.dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+    this.cssW = w; this.cssH = h;
+    this.dpr = Math.min(window.devicePixelRatio || 1, [1, 1.25, 1.75][this.quality]);
     this.gl.setPixelRatio(this.dpr);
     this.gl.setSize(w, h);
     this.overlay.width = Math.round(w * this.dpr);
@@ -171,106 +199,39 @@ class Renderer3D {
     for (const v of this.views.values()) this.world.remove(v.obj);
     this.views.clear();
     this.world.clear();
-    if (this.groundTex) { this.groundTex.dispose(); this.paintTex.dispose(); }
+    for (const o of this.sprites.values()) this.fx.remove(o.obj);
+    this.sprites.clear();
+    if (this.groundTex) this.groundTex.dispose();
+    if (this.land) this.land.dispose();
     if (this.ghost) { this.fx.remove(this.ghost); this.ghost = null; this.ghostType = null; }
 
-    const map = game.map, th = map.theme;
+    const key = LOOK[game.map.themeKey] ? game.map.themeKey : 'eng', L = LOOK[key];
     this.helper2D.game = game;
     this.helper2D.buildStatic();
-
-    // Floating island: textured ground on top of a thick base.
-    const W = map.pxW, H = map.pxH;
     const gt = this.groundTex = new THREE.CanvasTexture(this.helper2D.ground);
     gt.colorSpace = THREE.SRGBColorSpace;
-    gt.anisotropy = this.gl.capabilities.getMaxAnisotropy();
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(W, H).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: gt, roughness: 0.92, envMap: this.envTex, envMapIntensity: 0.12 }));
-    ground.position.set(W / 2, 0, H / 2);
-    ground.receiveShadow = true;
-    this.world.add(ground);
-    const base = new THREE.Mesh(new THREE.BoxGeometry(W, 70, H), mat(shade(th.ground[0], -0.45), { rough: 0.9 }));
-    base.position.set(W / 2, -35.3, H / 2);
-    this.world.add(base);
-    const rim = new THREE.Mesh(new THREE.BoxGeometry(W + 6, 10, H + 6), mat(shade(th.ground[0], -0.15), { rough: 0.8 }));
-    rim.position.set(W / 2, -5.4, H / 2);
-    this.world.add(rim);
-
-    // Glossy wet paint.
-    const pt = this.paintTex = new THREE.CanvasTexture(game.paint.canvas);
-    pt.colorSpace = THREE.SRGBColorSpace;
-    pt.anisotropy = gt.anisotropy;
-    const paint = new THREE.Mesh(new THREE.PlaneGeometry(W, H).rotateX(-Math.PI / 2),
-      new THREE.MeshStandardMaterial({ map: pt, emissiveMap: pt, emissive: '#ffffff', emissiveIntensity: 0.05, transparent: true, roughness: 0.16, envMap: this.envTex, envMapIntensity: 0.22,
-        depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }));
-    paint.position.set(W / 2, 0.4, H / 2);
-    paint.receiveShadow = true;
-    paint.renderOrder = 1;
-    this.world.add(paint);
-
-    this.buildTerrain(map);
+    gt.wrapS = gt.wrapT = THREE.MirroredRepeatWrapping;
+    gt.anisotropy = Math.min(4, this.gl.capabilities.getMaxAnisotropy());
+    this.land = new Scenery(this, game);
+    // the region's own light
+    this.scene.background = this.skies[key] || (this.skies[key] = skyTexture(key));
+    this.hemi.color.set(L.hemi[0]); this.hemi.groundColor.set(L.hemi[1]); this.hemi.intensity = L.hemiI;
+    this.sun.color.set(L.sun); this.sun.intensity = L.sunI; this.sunDir = L.dir;
+    this.setQuality(this.quality, true);
   }
 
-  buildTerrain(map) {
-    const th = map.theme, rng = makeRng(map.w * 131 + map.h * 7);
-    const rocks = [], water = [];
-    for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) {
-      const t = map.tiles[y * map.w + x];
-      if (t === T_ROCK) rocks.push([x, y]); else if (t === T_WATER) water.push([x, y]);
-    }
-    const M = this.tmpM, Q = this.tmpQ, S = this.tmpS, P = this.tmpP;
-    const inst = (geo, material, list, fn, shadow = true) => {
-      if (!list.length) return null;
-      const im = new THREE.InstancedMesh(geo, material, list.length);
-      list.forEach((it, i) => { fn(it, i); M.compose(P, Q, S); im.setMatrixAt(i, M); });
-      im.castShadow = shadow;
-      im.receiveShadow = true;
-      this.world.add(im);
-      return im;
-    };
-    const ident = () => Q.identity();
-
-    if (water.length) {
-      const is = (x, y) => map.inBounds(x, y) && map.tiles[y * map.w + x] === T_WATER;
-      const at = ([x, y]) => P.set((x + 0.5) * TILE, 0, (y + 0.5) * TILE);
-      inst(flatCircle, mat(shade(th.water, -0.45), { rough: 0.5 }), water, (it) => { at(it); P.y = 0.9; ident(); S.set(26, 1, 26); }, false);
-      const wm = mat(th.water, { rough: 0.04 });
-      inst(flatCircle, wm, water, (it) => { at(it); P.y = 1.6; ident(); S.set(22.5, 1, 22.5); }, false);
-      const fills = [];
-      for (const [x, y] of water) {
-        if (is(x + 1, y)) fills.push([(x + 1) * TILE, (y + 0.5) * TILE, TILE, 30]);
-        if (is(x, y + 1)) fills.push([(x + 0.5) * TILE, (y + 1) * TILE, 30, TILE]);
-        if (is(x + 1, y) && is(x, y + 1) && is(x + 1, y + 1)) fills.push([(x + 1) * TILE, (y + 1) * TILE, TILE, TILE]);
-      }
-      inst(flatPlane, wm, fills, ([x, y, w, h]) => { P.set(x, 1.6, y); ident(); S.set(w, 1, h); }, false);
-      // Sparkles on the water.
-      const sp = water.filter(() => rng() < 0.3);
-      inst(GEO.sphere, mat('#ffffff', { rough: 0.1, glow: 0.4 }), sp, ([x, y]) => {
-        P.set((x + 0.2 + rng() * 0.6) * TILE, 1.8, (y + 0.2 + rng() * 0.6) * TILE); ident(); S.set(4, 0.6, 1.6);
-      }, false);
-    }
-
-    if (rocks.length) {
-      const items = rocks.map(([x, y]) => ({ x: (x + 0.5) * TILE, z: (y + 0.5) * TILE, a: rng(), b: rng(), c: rng() }));
-      const style = th.obstacle;
-      if (style === 'tree') {
-        inst(GEO.cyl, mat('#8a5a32', { rough: 0.7 }), items, (o) => { P.set(o.x, 6, o.z); ident(); S.set(5, 12, 5); });
-        const r = (o) => 17 + o.a * 4;
-        inst(GEO.sphere, outlineMat, items, (o) => { P.set(o.x + (o.b - 0.5) * 6, 24, o.z + (o.c - 0.5) * 6); ident(); S.set(r(o) + 2.2, r(o) * 0.85 + 2.2, r(o) + 2.2); }, false);
-        inst(GEO.sphere, mat(th.obstacleFill, { rough: 0.45 }), items, (o) => { P.set(o.x + (o.b - 0.5) * 6, 24, o.z + (o.c - 0.5) * 6); ident(); S.set(r(o), r(o) * 0.85, r(o)); });
-        inst(GEO.sphere, mat(th.obstacleLight, { rough: 0.4 }), items, (o) => { P.set(o.x + (o.b - 0.5) * 6 - 4, 33, o.z + (o.c - 0.5) * 6 - 3); ident(); S.setScalar(r(o) * 0.5); }, false);
-        const apples = items.filter((o) => o.c > 0.75);
-        inst(GEO.sphere, mat('#ff4d6a', { rough: 0.15 }), apples, (o) => { P.set(o.x + 9, 26, o.z + 12); ident(); S.setScalar(3.2); }, false);
-      } else if (style === 'rock') {
-        const rot = (o) => Q.setFromEuler(new THREE.Euler(o.c * 0.4, o.a * 6, o.b * 0.3));
-        const sc = (o, add) => S.set(19 + o.b * 4 + add, 12 + o.a * 8 + add, 19 + o.c * 4 + add);
-        inst(GEO.dodeca, outlineMat, items, (o) => { P.set(o.x, 8, o.z); rot(o); sc(o, 2.4); }, false);
-        inst(GEO.dodeca, mat(th.obstacleFill, { flat: true, rough: 0.55 }), items, (o) => { P.set(o.x, 8, o.z); rot(o); sc(o, 0); });
-      } else {
-        const darkMat = new THREE.MeshBasicMaterial({ color: th.obstacleDark, side: THREE.BackSide });
-        inst(GEO.sphere, darkMat, items, (o) => { P.set(o.x, 14, o.z); ident(); S.set(22, 15, 22); }, false);
-        inst(GEO.sphere, mat('#ffffff', { rough: 0.35 }), items, (o) => { P.set(o.x, 14, o.z); ident(); S.set(20, 13, 20); });
-        inst(GEO.sphere, mat('#ffffff', { rough: 0.35 }), items.filter((o) => o.a > 0.4), (o) => { P.set(o.x - 4 + o.b * 8, 26, o.z - 4); ident(); S.setScalar(10 + o.c * 4); });
-      }
-    }
+  /**
+   * How much to draw: 2 everything, 1 fewer pixels and smaller shadows, 0 round shades for shadows and no small plants.
+   * Found out by itself (see draw): a machine that cannot keep up gets less detail, never a slower game.
+   */
+  setQuality(q, force) {
+    if (q === this.quality && !force) return;
+    this.quality = q;
+    const size = q === 2 ? 2048 : 1024, sh = this.sun.shadow;
+    if (sh.mapSize.x !== size) { sh.mapSize.set(size, size); if (sh.map) { sh.map.dispose(); sh.map = null; } }
+    this.sun.castShadow = q > 0;
+    if (this.land) this.land.setQuality(q);
+    if (this.cssW) this.resize(this.cssW, this.cssH);
   }
 
   // ---------- views (3D objects mirroring game entities) ----------
@@ -388,6 +349,18 @@ class Renderer3D {
     if (P.orbit) P.orbit.rotation.y = t * 0.8;
     if (P.orb) P.orb.scale.setScalar(9.5 * (1 + Math.sin(t * 4) * 0.08));
     if (P.turret) P.turret.rotation.y = -(b.aim || 0);
+    if (P.gearL) { P.gearL.rotation.z = t * 0.9; P.gearR.rotation.z = -t * 0.9; }
+    if (P.swirl2) P.swirl2.rotation.y = -t * (this.game.suck ? 14 : 2);
+    if (b.rise != null) { // the Grey Machine comes up out of the ground
+      const k = Math.min(1, (this.game.time - b.rise) / 1.6), e = 1 - (1 - k) * (1 - k);
+      o.position.y = -v.height * (1 - e) + (k < 1 ? Math.sin(t * 60) * 1.5 : 0);
+    }
+    if (b.asleep && P.turret) P.turret.rotation.z = -0.45;
+    if (b.ward && !dying) this.sprite('ward' + b.id, () => {
+      const m = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 18), bubbleMat('#b9c4e4', 2.2, 0.1));
+      m.renderOrder = 5;
+      return { obj: m };
+    }, (w) => { const R = b.size * TILE * 0.74 * (1 + Math.max(0, 0.25 - (this.game.time - (b.wardT || -9))) * 0.3); w.obj.position.set(b.x, v.height * 0.32, b.y); w.obj.scale.set(R, Math.max(R * 0.9, v.height * 0.78), R); w.obj.material.uniforms.t.value = now; });
   }
 
   sync(dt) {
@@ -419,6 +392,118 @@ class Renderer3D {
     for (const [id, v] of this.views) if (!seen.has(id)) this.dropView(id, v);
   }
 
+  // ---------- things that are neither unit nor building ----------
+  // Made when first asked for in a frame, taken away again when nobody asks for them.
+  sprite(key, make, upd) {
+    let v = this.sprites.get(key);
+    if (!v) { v = make(); this.sprites.set(key, v); this.fx.add(v.obj); }
+    v.used = true;
+    upd(v);
+  }
+  dropSprites() {
+    for (const [k, v] of this.sprites) { if (v.used) { v.used = false; continue; } this.fx.remove(v.obj); this.sprites.delete(k); }
+  }
+  /** A flat ring (or a filled circle) on the ground. */
+  groundRing(key, x, z, r, color, opacity, geo = thinRingGeo, y = 1.6) {
+    this.sprite(key, () => { const m = new THREE.Mesh(geo, basicMat(color, opacity)); m.renderOrder = 3; return { obj: m }; }, (v) => {
+      v.obj.position.set(x, y, z); v.obj.scale.setScalar(r); v.obj.material.color.set(color); v.obj.material.opacity = opacity;
+    });
+  }
+
+  syncExtras(st, now) {
+    const g = this.game;
+    for (const p of g.springs) {
+      const col = p.owner >= 0 ? g.teams[p.owner].color : null;
+      this.sprite('spring' + p.id, buildSpring, (v) => {
+        v.obj.position.set(p.x, 0, p.y);
+        v.pool.color.set(col ? col.main : '#cfd6ea'); v.pool.emissive.set(col ? col.main : '#8f97b5');
+        const k = (now * 0.9 + p.id) % 1;
+        v.blob.position.y = 12 + Math.sin(now * 3 + p.id) * 2 + (col ? 4 : 0); v.blob.scale.setScalar((col ? 9 : 6) * (1 + Math.sin(k * 6.28) * 0.1));
+      });
+      this.groundRing('sr' + p.id, p.x, p.y, p.r, col ? col.main : '#ffffff', col ? 0.9 : 0.65);
+      if (col) this.sprite('beam' + p.id, () => ({ obj: new THREE.Mesh(tubeGeo, beamMat(col.main, 0.5)) }), (v) => { v.obj.position.set(p.x, 9, p.y); v.obj.scale.set(17, 105, 17); v.obj.material.uniforms.c.value.set(col.main); v.obj.material.uniforms.a.value = 0.42 + Math.sin(now * 2 + p.id) * 0.1; });
+      if (Math.random() < (col ? 0.3 : 0.08) && g.effects.length < 500 && !g.over) g.effects.push({ type: 'particle', x: p.x + (Math.random() - 0.5) * 14, y: p.y + (Math.random() - 0.5) * 14, z: 18, vx: (Math.random() - 0.5) * 50, vy: (Math.random() - 0.5) * 50, vz: 110 + Math.random() * 60, color: col ? col.main : '#ffffff', size: 2 + Math.random() * 1.6, t: 0, life: 0.75 });
+    }
+    // Rain clouds: a bank of cloud high up, its shade with a clear edge on the ground, and the rain between them.
+    let n = 0;
+    const M = this.tmpM, Q = this.tmpQ.identity(), S = this.tmpS.set(1, 1, 1), P = this.tmpP;
+    for (const c of g.clouds) {
+      this.sprite('cloud' + c.id, () => {
+        const grp = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: '#8d97b8', roughness: 0.7, transparent: true, opacity: 0.86 }), rng = makeRng(c.id);
+        for (let i = 0; i < 13; i++) {
+          const a = i * 2.4, d = c.r * 0.78 * Math.sqrt((i + 0.4) / 13), s = c.r * (0.3 + rng() * 0.14), b = new THREE.Mesh(GEO.sphere, m);
+          b.position.set(Math.cos(a) * d, 178 + rng() * 14 - d * 0.06, Math.sin(a) * d * 0.9); b.scale.set(s, s * 0.6, s * 0.85); b.userData.y = b.position.y;
+          grp.add(b);
+        }
+        return { obj: grp };
+      }, (v) => { v.obj.position.set(c.x, 0, c.y); v.obj.children.forEach((b, i) => { b.position.y = b.userData.y + Math.sin(now * 0.8 + i) * 4; }); });
+      this.sprite('shade' + c.id, () => { const m = new THREE.Mesh(flatPlane, new THREE.MeshBasicMaterial({ map: spots.halo, color: '#26315f', transparent: true, opacity: 0.45, depthWrite: false })); m.renderOrder = 2; return { obj: m }; }, (v) => { v.obj.position.set(c.x, 1.4, c.y); v.obj.scale.set(c.r * 2.3, 1, c.r * 2.3); });
+      const k = this.quality ? 90 : 40;
+      for (let i = 0; i < k && n < 700; i++) {
+        const a = i * 2.4 + c.id, d = c.r * Math.sqrt((i + 0.5) / k), f = (now * 2.1 + i * 0.37) % 1;
+        P.set(c.x + Math.cos(a) * d, 165 * (1 - f) + 8, c.y + Math.sin(a) * d);
+        M.compose(P, Q, S); this.rain.setMatrixAt(n++, M);
+      }
+    }
+    this.rain.count = n; this.rain.instanceMatrix.needsUpdate = true;
+    // Where the brush will paint
+    if (st.brush && g.player >= 0) {
+      const c = g.teams[g.player].color.main, b = st.brush;
+      this.groundRing('brush', b.x, b.y, b.r, c, 0.4, flatCircle, 1.5);
+      this.groundRing('brushr', b.x, b.y, b.r, '#ffffff', 0.95, thinRingGeo, 2);
+    }
+    // How far the guards see (missions where one sneaks)
+    for (const u of g.units) if (u.showSight) {
+      const hunting = u.state === 'attack', r = g.sightOf(u);
+      this.groundRing('sight' + u.id, u.x, u.y, r, hunting ? '#ff4d4d' : '#ffd94a', hunting ? 0.24 : 0.16, flatCircle, 1.3);
+      this.groundRing('sightr' + u.id, u.x, u.y, r, hunting ? '#ff4d4d' : '#ffe98a', 0.9, thinRingGeo, 1.7);
+    }
+    // The suction mouth: the ring fills up before it draws breath.
+    if (g.suck) {
+      const s = g.suck, k = Math.min(1, (g.time - s.t0) / 3), blink = 0.5 + 0.5 * Math.sin(g.time * (8 + k * 16));
+      this.groundRing('suck', s.x, s.y, s.r, '#ff5f4d', 0.7 + 0.3 * blink, thinRingGeo, 2);
+      this.groundRing('suckf', s.x, s.y, s.r * k, '#ff7a5c', 0.22 + 0.1 * blink, flatCircle, 1.6);
+    }
+    // Where Glim wants to go: the mouth of the cave, with light in it
+    if (g.goal) this.sprite('goal', () => {
+      const grp = new THREE.Group(), stone = mat('#8f7fc4', { flat: true, rough: 0.5 });
+      for (let i = 0; i < 9; i++) { const a = (i / 8) * Math.PI, b = new THREE.Mesh(GEO.dodeca, stone), o = new THREE.Mesh(GEO.dodeca, outlineMat); b.position.set(Math.cos(a) * 46, Math.sin(a) * 52 + 4, -26); b.scale.set(17, 15, 17); b.rotation.set(i, i * 2, 0); b.castShadow = true; o.scale.setScalar(1.13); b.add(o); grp.add(b); }
+      const hole = new THREE.Mesh(new THREE.CircleGeometry(42, 24), new THREE.MeshBasicMaterial({ color: '#6fe9ff' })); hole.scale.y = 1.15; hole.position.set(0, 6, -28); grp.add(hole);
+      const beam = new THREE.Mesh(tubeGeo, beamMat('#8ff0ff', 0.4)); beam.scale.set(48, 170, 48); grp.add(beam);
+      return { obj: grp };
+    }, (v) => v.obj.position.set(g.goal.x, 0, g.goal.y));
+    // Rings of light that run out over the ground
+    let w = 0;
+    for (const e of g.effects) {
+      if (e.type !== 'wave' && e.type !== 'ring') continue;
+      const k = e.t / e.life, small = e.type === 'ring';
+      let m = this.waves[w];
+      if (!m) { m = this.waves[w] = new THREE.Mesh(waveGeo, basicMat('#ffffff', 1)); m.renderOrder = 4; this.fx.add(m); }
+      w++;
+      m.visible = true; m.material.color.set(e.color); m.material.opacity = (small ? 0.9 : 0.8) * (1 - k * k);
+      m.position.set(e.x, 2.4, e.y);
+      m.scale.setScalar(small ? 8 + k * 18 : e.r * (e.inward ? 1 - k * 0.85 : 0.15 + 0.85 * (1 - (1 - k) * (1 - k))));
+      if (w > 24) break;
+    }
+    for (; w < this.waves.length; w++) this.waves[w].visible = false;
+  }
+
+  /** The spots on the ground under every unit: whose it is, and what the paint there does for it. */
+  syncSpots(now) {
+    const g = this.game, M = this.tmpM, Q = this.tmpQ.identity(), S = this.tmpS, P = this.tmpP, C = this.tmpC;
+    let a = 0, b = 0, c = 0, d = 0;
+    const put = (mesh, i, u, r, y, col, k = 1) => { P.set(u.x, y, u.y); S.set(r * 2, 1, r * 2); M.compose(P, Q, S); mesh.setMatrixAt(i, M); mesh.setColorAt(i, C.set(col).multiplyScalar(k)); };
+    for (const u of g.units) {
+      if (a >= 400) break;
+      const col = g.teams[u.team].color, r = u.radius * 1.55, on = u.air ? 0 : u.ground;
+      if (!this.sun.castShadow || u.air) put(this.shadeSpots, d++, u, r * 1.1, 1.1, '#1d1438');
+      put(this.teamSpots, a++, u, r * (u.air ? 0.8 : 1.05), 1.5, col.main, 1);
+      if (on > 0) put(this.glowSpots, b++, u, r * (2 + 0.16 * Math.sin(now * 3 + u.id)), 1.25, col.light, 0.62);
+      else if (on < 0) put(this.murkSpots, c++, u, r * 1.75, 1.2, '#241a3d');
+    }
+    for (const [m, n] of [[this.teamSpots, a], [this.glowSpots, b], [this.murkSpots, c], [this.shadeSpots, d]]) { m.count = n; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
+  }
+
   // ---------- helpers for rings and discs ----------
   pooled(pool, geo, i) {
     let m = pool[i];
@@ -437,8 +522,8 @@ class Renderer3D {
     let ri = 0, di = 0, ti = 0, ei = 0;
     const ring = (e, hover) => {
       const m = this.pooled(this.rings, ringGeo, ri++);
-      m.material = this.ringMats[this.relation(e.team) + (hover ? 'H' : '')];
-      const r = e.kind === 'building' ? e.size * TILE * 0.62 : e.radius + 5;
+      m.material = this.ringMats[(e.team == null ? 'ally' : this.relation(e.team)) + (hover ? 'H' : '')];
+      const r = e.kind === 'spring' ? 34 : e.kind === 'building' ? e.size * TILE * 0.62 : e.radius + 5;
       m.position.set(e.x, 1.2, e.y);
       m.scale.setScalar(r);
     };
@@ -513,9 +598,11 @@ class Renderer3D {
       M.compose(P, Q, S);
       this.projMesh.setMatrixAt(n, M);
       this.projMesh.setColorAt(n, C.set(p.color));
+      S.addScalar(1.7); M.compose(P, Q, S); this.projLine.setMatrixAt(n, M);
       n++;
     }
-    this.projMesh.count = n;
+    this.projMesh.count = this.projLine.count = n;
+    this.projLine.instanceMatrix.needsUpdate = true;
     this.projMesh.instanceMatrix.needsUpdate = true;
     if (this.projMesh.instanceColor) this.projMesh.instanceColor.needsUpdate = true;
     n = 0;
@@ -523,7 +610,9 @@ class Renderer3D {
       if (e.type !== 'particle') continue;
       if (n >= this.partMesh.instanceMatrix.count) break;
       const k = e.t / e.life;
-      P.set(e.x, e.z + 1, e.y); S.setScalar(e.size * (1 - k * 0.6));
+      // drops stretch while they fly and flatten where they land
+      const land = e.z <= 1.5 ? 1 : 0;
+      P.set(e.x, e.z + 1, e.y); S.setScalar(e.size * (1 - k * k * 0.8)); S.x *= 1 + land * 0.6; S.z *= 1 + land * 0.6; S.y *= land ? 0.35 : 1.15;
       M.compose(P, Q, S);
       this.partMesh.setMatrixAt(n, M);
       this.partMesh.setColorAt(n, C.set(e.color));
@@ -542,13 +631,19 @@ class Renderer3D {
     const dt = this.lastDraw ? Math.min(0.1, (now - this.lastDraw) / 1000) : 0.016;
     this.lastDraw = now;
     g.view = { x: cam.x, y: cam.y, w: W / z, h: (H * this.K) / z };
+    this.watchSpeed(now);
 
     const cx = cam.x + W / (2 * z), cz = cam.y + (H / 2) * this.K / z;
     const c = this.camera;
     c.left = -W / (2 * z); c.right = W / (2 * z); c.top = H / (2 * z); c.bottom = -H / (2 * z);
     c.updateProjectionMatrix();
-    c.position.set(cx, SIN * 3000, cz + COS * 3000);
-    c.lookAt(cx, 0, cz);
+    // The ground shakes when the machine wakes and when something big falls over.
+    let sx = 0, sz = 0;
+    for (const d of g.dying) if (d.e.kind === 'building' && d.t < 0.45) this.shakeT = Math.max(this.shakeT, (0.45 - d.t) * 9);
+    if (g.quake != null && g.time - g.quake < 1.6) this.shakeT = Math.max(this.shakeT, (1.6 - (g.time - g.quake)) * 6);
+    if (this.shakeT > 0.05 && !this.calm) { sx = Math.sin(now * 0.071) * this.shakeT / z; sz = Math.cos(now * 0.093) * this.shakeT / z; this.shakeT *= Math.exp(-dt * 7); }
+    c.position.set(cx + sx, SIN * 3000, cz + COS * 3000 + sz);
+    c.lookAt(cx + sx, 0, cz + sz);
 
     const half = Math.ceil((Math.max(W / z, (H * this.K) / z) * 0.62 + 80) / 50) * 50;
     if (half !== this.lastShadowHalf) {
@@ -558,19 +653,26 @@ class Renderer3D {
       this.lastShadowHalf = half;
     }
     this.sun.target.position.set(cx, 0, cz);
-    this.sun.position.set(cx - 450, 950, cz - 320);
+    const D = this.sunDir || [-450, 950, 320];
+    this.sun.position.set(cx + D[0], D[1], cz + D[2]);
 
-    if (g.paint.dirty && now - this.paintT > 80) {
-      this.paintTex.needsUpdate = true;
-      g.paint.dirty = false;
-      this.paintT = now;
-    }
-
+    this.land.update(now / 1000, dt);
     this.sync(dt);
     this.updateMarkers(st || {});
+    this.syncExtras(st || {}, now / 1000);
+    this.syncSpots(now / 1000);
+    this.dropSprites();
     this.updateInstanced();
     this.gl.render(this.scene, c);
     this.drawOverlay(st || {});
+  }
+
+  /** Steps the detail down when the machine cannot keep up (a tab in the background does not count). */
+  watchSpeed(now) {
+    const ms = now - (this.prevNow || now); this.prevNow = now;
+    if (ms > 1000 || ms <= 0) { this.slow = 0; return; }
+    this.slow = Math.max(0, this.slow + (ms > 30 ? Math.min(ms, 200) : -ms * 1.5));
+    if (this.slow > 2500 && this.quality > 0) { this.slow = 0; this.setQuality(this.quality - 1); }
   }
 
   // ---------- 2D overlay: health bars, popup text, beams, markers ----------
@@ -581,17 +683,16 @@ class Renderer3D {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const W = this.cam.w, H = this.cam.h;
     const vis = (p, m = 40) => p.x > -m && p.y > -m && p.x < W + m && p.y < H + m;
-    const selected = new Set(g.selection);
+    const selected = new Set(g.selection), now = performance.now() / 1000;
 
     for (const e of g.effects) {
       const k = e.t / e.life;
-      if (e.type === 'ring' || e.type === 'ping') {
+      if (e.type === 'ping') {
         const p = this.project(e.x, e.y, 0);
         if (!vis(p, 80)) continue;
-        const r = e.type === 'ring' ? (6 + k * 16) * z : (20 + ((e.t * 60) % 40)) * z;
-        ctx.globalAlpha = e.type === 'ring' ? 1 - k : 0.8 * (1 - k);
-        ctx.strokeStyle = e.type === 'ring' ? e.color : '#ff3d3d';
-        ctx.lineWidth = e.type === 'ring' ? 3 : 4;
+        const r = (20 + ((e.t * 60) % 40)) * z;
+        ctx.globalAlpha = 0.8 * (1 - k);
+        ctx.strokeStyle = '#ff3d3d'; ctx.lineWidth = 4;
         ctx.beginPath(); ctx.ellipse(p.x, p.y, r, r * SIN, 0, 0, TAU); ctx.stroke();
       } else if (e.type === 'beam') {
         const a = this.project(e.x, e.y, e.z), b = this.project(e.x2, e.y2, e.z2);
@@ -618,7 +719,16 @@ class Renderer3D {
     }
     for (const u of g.units) {
       const p = this.project(u.x, u.y, (u.air ? AIR_H + u.radius * 1.5 : u.radius * 3.1) + 8);
-      if (vis(p)) this.bar(u, p, selected.has(u), Math.max(22, u.radius * 2.2) * z);
+      if (!vis(p)) continue;
+      this.bar(u, p, selected.has(u), Math.max(22, u.radius * 2.2) * z);
+      if (g.cfg.stealth && u.team === g.player && g.isHidden(u)) this.hiddenMark(p.x, p.y - 12);
+      // little plus signs rise from those who are resting on their own colour
+      else if (u.ground > 0 && !u.air && u.hp < u.maxHp && g.time - u.lastHit > PAINT.restAfter && g.player >= 0 && !g.isEnemy(g.player, u.team)) {
+        const f = (now * 0.8 + u.id * 0.37) % 1, x = p.x + u.radius * z * 0.9, y = p.y + (18 - f * 30) * z, h = 4.5 * z;
+        ctx.globalAlpha = 1 - f; ctx.lineCap = 'round';
+        for (const [col, w] of [['#1b5e36', 6 * z], ['#7dffa8', 3 * z]]) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x - h, y); ctx.lineTo(x + h, y); ctx.moveTo(x, y - h); ctx.lineTo(x, y + h); ctx.stroke(); }
+        ctx.globalAlpha = 1;
+      }
     }
 
     // Planned path of selected units (shows queued Shift orders).
@@ -676,6 +786,18 @@ class Renderer3D {
     }
   }
 
+  // A closed eye: this one cannot be seen.
+  hiddenMark(x, y) {
+    const c = this.octx;
+    c.lineCap = 'round';
+    for (const [col, w] of [['#2a2440', 6], ['#ffffff', 2.6]]) {
+      c.strokeStyle = col; c.lineWidth = w; c.beginPath();
+      c.arc(x, y - 5, 8, 0.12 * Math.PI, 0.88 * Math.PI);
+      for (const a of [-0.55, 0, 0.55]) { c.moveTo(x + Math.sin(a) * 8.5, y - 5 + Math.cos(a) * 8.5); c.lineTo(x + Math.sin(a) * 13, y - 5 + Math.cos(a) * 13); }
+      c.stroke();
+    }
+  }
+
   bar(e, p, sel, w) {
     const damaged = e.hp < e.maxHp - 0.5 || (e.maxShield && e.shield < e.maxShield - 0.5);
     if (!sel && !damaged) return;
@@ -710,7 +832,7 @@ class IconMaker {
     this.scene = new THREE.Scene();
     setupLook(this.gl, this.scene);
     this.scene.add(new THREE.HemisphereLight('#ffffff', '#6a5a98', 0.95));
-    const sun = new THREE.DirectionalLight('#fff3dc', 1.9);
+    const sun = new THREE.DirectionalLight('#fff3dc', 2.1);
     sun.position.set(-1, 2, 1.2);
     this.scene.add(sun);
     this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 5000);

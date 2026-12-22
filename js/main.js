@@ -94,7 +94,12 @@ const App = {
       if (this.mode === 'game') {
         this.hud.update(dt);
         this.mmT -= dt;
-        if (this.mmT <= 0) { this.mmT = 0.1; this.renderer.drawMinimap(this.cam); }
+        if (this.mmT <= 0) {
+          this.mmT = 0.1;
+          // the music listens to how many of ours are fighting
+          let n = 0; for (const u of g.units) if (u.team === g.player && u.state === 'attack') n++;
+          Sound.mood(g.map.themeKey, Math.min(1, n / 6));
+          this.renderer.drawMinimap(this.cam); }
       }
     }
     requestAnimationFrame((t) => this.frame(t));
