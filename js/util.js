@@ -84,7 +84,7 @@ class MinHeap {
 
 // Campaign progress and skirmish setup are kept per Couch Party Island profile when the game is
 // opened from the island's solo mode (see couch.js); sound and controls stay shared.
-const PROFILE_KEYS = new Set(['starlite.progress', 'starlite.skirmish']);
+const PROFILE_KEYS = new Set(['starlite.progress', 'starlite.skirmish', 'island.from.starlite']);
 function storageKey(key) {
   return PROFILE_KEYS.has(key) && typeof couchProfileKey === 'function' ? couchProfileKey(key) : key;
 }

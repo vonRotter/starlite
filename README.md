@@ -81,6 +81,8 @@ A grumpy grey cloud, Gråskodda, drifts over the colourful planet Glimra and dra
 
 Dialogue can be read aloud with the browser's speech synthesis (**Les høyt**). This works best when the system has a Norwegian voice installed. Campaign progress is saved in the browser.
 
+Opened from Couch Party Island, the missions you win are also told to the island, once each (`js/island.js` writes `p.<id>.island.from.starlite`: `m1` to `m5` with the time of the first win), so the island can show them. Missions won earlier are filled in from the saved progress.
+
 Free play has five maps (Blomsterenga, Summeskogen, Krystallgrotta, Skyøya, and Solstranda), five difficulty levels from *Fredelig* (the computer never attacks) to *Vanskelig*, team colours, and an optional AI helper on your side.
 
 ## Project layout
@@ -103,6 +105,7 @@ js/audio.js       synthesised sound effects, music, read-aloud
 js/story.js       campaign missions, dialogue, free-play setup
 js/input.js       mouse, touch and keyboard
 js/hud.js         in-game HUD
+js/island.js      tells Couch Party Island which missions are won (only when opened from it)
 js/main.js        screens, dialogue, main loop
 vendor/three/     three.js r170 and two add-ons
 tests/            headless browser tests (Playwright)
@@ -126,6 +129,7 @@ The tests start a small local web server and drive the real game in headless Chr
 npm install           # installs Playwright (or use a global install)
 node tests/smoke.js   # loads the game, plays the tutorial, exercises the UI, checks for errors (in Norwegian)
 node tests/lang.js    # every screen in English: fails on any Norwegian left; Couch's language and the language button
+node tests/island.js  # what Couch Party Island hears: missions won, written once
 node tests/campaign.js  # an AI plays each campaign mission; reports win or loss
 node tests/matrix.js    # AI vs AI for every faction pairing (balance check)
 ```

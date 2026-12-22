@@ -31,6 +31,7 @@ const App = {
     this.controls = safeStorageGet('starlite.controls', 'sc');
     this.input.sc = this.controls === 'sc';
     this.progress = safeStorageGet('starlite.progress', { unlocked: 1, done: [] });
+    tellIsland(this.progress.done); // missions won before the island listened
     this.input.onPause = () => this.togglePause();
 
     window.addEventListener('resize', () => this.resize());
@@ -379,6 +380,7 @@ const App = {
         if (!this.progress.done.includes(m.id)) this.progress.done.push(m.id);
         this.progress.unlocked = Math.max(this.progress.unlocked, Math.min(MISSIONS.length, m.id + 1));
         safeStorageSet('starlite.progress', this.progress);
+        tellIsland(this.progress.done);
         this.dialog(m.outro, () => {
           if (this.meta.index === MISSIONS.length - 1) this.showEnding();
           else this.showResult(true);
