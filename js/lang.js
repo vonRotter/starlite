@@ -34,6 +34,8 @@ function TR(no, vars) {
 
 /** "på"/"av" in the language. */
 const onOff = (on) => TR(on ? 'på' : 'av');
+// the read-aloud button: on, off, or that this device has no voice for the language (then nothing is read)
+const speakLabel = () => (Sound.state.speak && !Sound.hasVoice() ? TR('Les høyt: ingen norsk stemme på denne enheten') : TR('Les høyt: {v}', { v: onOff(Sound.state.speak) }));
 
 const EN = {
   // ---- menus and buttons
@@ -48,6 +50,7 @@ const EN = {
   'Lyder: {v}': 'Sounds: {v}',
   'Musikk: {v}': 'Music: {v}',
   'Les høyt: {v}': 'Read aloud: {v}',
+  'Les høyt: ingen norsk stemme på denne enheten': 'Read aloud: no English voice on this device',
   'Styring: {v}': 'Controls: {v}',
   'Enkel': 'Simple',
   'Språk: norsk': 'Language: English',

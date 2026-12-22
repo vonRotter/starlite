@@ -154,7 +154,7 @@ const App = {
     const upd = () => {
       document.getElementById('m-sfx').textContent = TR('Lyder: {v}', { v: onOff(Sound.state.sfx) });
       document.getElementById('m-music').textContent = TR('Musikk: {v}', { v: onOff(Sound.state.music) });
-      document.getElementById('m-speak').textContent = TR('Les høyt: {v}', { v: onOff(Sound.state.speak) });
+      document.getElementById('m-speak').textContent = speakLabel();
       document.getElementById('m-controls').textContent = TR('Styring: {v}', { v: this.controlsName() });
     };
     upd();
@@ -466,10 +466,10 @@ const App = {
     box.classList.remove('hidden');
     this.dialogState = { lines, i: 0, done };
     const speakBtn = document.getElementById('dialog-speak');
-    speakBtn.textContent = TR('Les høyt: {v}', { v: onOff(Sound.state.speak) });
+    speakBtn.textContent = speakLabel();
     speakBtn.onclick = () => {
       Sound.set('speak', !Sound.state.speak);
-      speakBtn.textContent = TR('Les høyt: {v}', { v: onOff(Sound.state.speak) });
+      speakBtn.textContent = speakLabel();
       if (Sound.state.speak) this.dialogShow();
     };
     document.getElementById('dialog-next').onclick = () => { Sound.play('click'); this.dialogNext(); };

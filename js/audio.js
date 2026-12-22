@@ -114,20 +114,23 @@ const Sound = (() => {
     const vs = speechSynthesis.getVoices();
     // a voice for the game's language (js/lang.js): Norwegian, or English
     const want = typeof LANG !== 'undefined' && LANG === 'en' ? /^en/i : /^(nb|no|nn)/i;
-    return vs.find((v) => want.test(v.lang)) || null;
+    const fits = vs.filter((v) => want.test(v.lang));
+    return fits.find((v) => v.localService) || fits[0] || null;
   }
-  function hasNorwegianVoice() { return !!voice(); }
+  function hasVoice() { return !!voice(); }
   function speak(text) {
     if (!state.speak || !window.speechSynthesis) return;
     stopSpeaking();
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = typeof LANG !== 'undefined' && LANG === 'en' ? 'en-GB' : 'nb-NO';
+    // only with a voice made for the language: an English one reading Norwegian is worse than silence
     const v = voice();
-    if (v) u.voice = v;
+    if (!v) return;
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = v.lang;
+    u.voice = v;
     u.rate = 0.95; u.pitch = 1.1;
     speechSynthesis.speak(u);
   }
   function stopSpeaking() { if (window.speechSynthesis) speechSynthesis.cancel(); }
 
-  return { play, startMusic, stopMusic, set, state, ensure, speak, stopSpeaking, hasNorwegianVoice };
+  return { play, startMusic, stopMusic, set, state, ensure, speak, stopSpeaking, hasVoice };
 })();
