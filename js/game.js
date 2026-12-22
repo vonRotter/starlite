@@ -10,7 +10,8 @@ class Game {
   //   map: {w, h, seed, theme, bases:[{tx,ty}], fields:[{tx,ty}]},
   //   teams: [{faction, color, name, isPlayer, ai (difficulty key) | null, allies:[ids],
   //            gloom, start:{tx,ty} | null, workers, crystals, noDefeat}],
-  //   objectives: [...], protect: buildingType, onStart(game), script(game, dt), speed
+  //   objectives: [...], protect: buildingType, onStart(game), script(game, dt), speed,
+  //   springs: [{tx,ty,r}] colour springs, peace: true (nobody fights, only paint counts), help: true (the player's units take less)
   // }
   constructor(cfg) {
     this.cfg = cfg;
@@ -22,7 +23,10 @@ class Game {
     this.projectiles = [];
     this.effects = [];
     this.dying = [];
+    this.springs = [];
+    this.clouds = [];   // rain clouds that wash the paint away
     this.selection = [];
+    this.peace = !!cfg.peace;
     this.over = false;
     this.result = null; // 'win' | 'lose' | {winner}
     this.onMessage = null;
@@ -54,14 +58,17 @@ class Game {
       gathered: 0, lost: 0, killed: 0, made: 0,
       incomeMult: 1,
       up: { dmg: 0, armor: 0 },
+      side: 1 << i,     // bit mask of this team and its allies
       ai: null,
       aiKey: t.ai || null,
     }));
     for (const t of this.teams) for (const a of t.allies) {
       if (this.teams[a] && !this.teams[a].allies.includes(t.id)) this.teams[a].allies.push(t.id);
     }
+    for (const t of this.teams) for (const a of t.allies) t.side |= 1 << a;
     this.player = this.teams.findIndex((t) => t.isPlayer);
 
+    for (const p of cfg.map.springs || []) this.spawnSpring(p.tx, p.ty, p.r);
     for (const c of gen.crystals) this.spawnResource(c.tx, c.ty, CRYSTAL_AMOUNT);
     cfg.teams.forEach((t, i) => {
       if (!t.start) return;
@@ -101,7 +108,108 @@ class Game {
   freeExpansions() {
     return (this.map.expansions || []).filter((e) => this.map.areaFree(e.tx, e.ty, 4, 4));
   }
-  canHit(def, e) { return e.air ? !!def.hitsAir : def.hitsGround !== false; }
+  canHit(def, e) { return e.kind === 'spring' || this.peace ? false : e.air ? !!def.hitsAir : def.hitsGround !== false; }
+
+  // ---------- paint ----------
+  // 1 = the unit stands on its own colour (or a friend's), -1 = on the enemy's, 0 = bare ground, or flying.
+  groundOf(u) {
+    if (u.air) return 0;
+    if (this.time >= u.groundT) {
+      u.groundT = this.time + 0.2;
+      u.ground = this.paint.ground(u.x, u.y, this.teams[u.team].side);
+    }
+    return u.ground;
+  }
+  splat(x, y, r, team, over) { this.paint.splat(x, y, r, team, this.teams[team].color.main, over); }
+  // How far out a building keeps the ground painted.
+  paintRadius(b) { return b.def.isBase ? 7.6 * TILE : b.size * TILE * 0.5 + 60; }
+  // A finished building paints the ground round itself, a dab at a time. One that is being hit has other worries.
+  soak(b, dt) {
+    b.soakT -= dt;
+    b.soakR = Math.min(1, b.soakR + dt / 14);
+    if (b.soakT > 0 || this.time - b.lastHit < 3) return;
+    b.soakT = 0.35;
+    const side = this.teams[b.team].side, R = this.paintRadius(b) * b.soakR;
+    for (let k = 0; k < 6; k++) {
+      const a = Math.random() * TAU, d = Math.sqrt(Math.random()) * R;
+      const x = b.x + Math.cos(a) * d, y = b.y + Math.sin(a) * d;
+      const t = this.paint.teamAt(x, y);
+      if ((t >= 0 && (side >> t) & 1) || !this.map.terrainOpen(Math.floor(x / TILE), Math.floor(y / TILE))) continue;
+      this.splat(x, y, 20, b.team, true);
+      return;
+    }
+  }
+
+  // ---------- colour springs ----------
+  spawnSpring(tx, ty, r = SPRING.r) {
+    const p = { id: NEXT_ID++, kind: 'spring', tx, ty, x: (tx + 0.5) * TILE, y: (ty + 0.5) * TILE, r, radius: 16, rect: [tx, ty, tx, ty],
+      owner: -1, share: 0, lead: -1, checkT: Math.random() * 0.3, payT: 0, dead: false };
+    this.map.occupy(tx, ty, 1, 1, 1);
+    this.springs.push(p);
+    return p;
+  }
+  updateSpring(p, dt) {
+    if (p.owner >= 0 && !p.quiet) {
+      const T = this.teams[p.owner];
+      T.crystals += SPRING.income * dt * T.incomeMult;
+      T.fromSprings = (T.fromSprings || 0) + SPRING.income * dt * T.incomeMult;
+      p.payT += dt;
+      if (p.payT > 4) {
+        p.payT = 0;
+        if (p.owner === this.player) this.effects.push({ type: 'text', text: '+' + Math.round(4 * SPRING.income), x: p.x, y: p.y, z: 44, t: 0, life: 0.9, color: '#1aa7c9' });
+      }
+    }
+    p.checkT -= dt;
+    if (p.checkT > 0) return;
+    p.checkT = 0.25;
+    // Who has painted most of the ground round it?
+    const n = {};
+    let total = 0;
+    this.paint.cellsIn(p.x, p.y, p.r, (i) => { total++; const t = this.paint.grid[i]; if (t >= 0) n[t] = (n[t] || 0) + 1; });
+    let best = -1, share = 0;
+    for (const t of this.teams) {
+      if (!n[t.id]) continue;
+      let s = 0;
+      for (const o of this.teams) if ((t.side >> o.id) & 1) s += n[o.id] || 0;
+      if (best < 0 || s / total > share + 1e-6 || (Math.abs(s / total - share) < 1e-6 && n[t.id] > n[best])) { best = t.id; share = s / total; }
+    }
+    p.share = share; p.lead = best;
+    const held = p.owner >= 0 ? this.teams.reduce((s, o) => s + ((this.teams[p.owner].side >> o.id) & 1 ? n[o.id] || 0 : 0), 0) / total : 0;
+    let now = p.owner;
+    if (p.owner >= 0 && held < SPRING.keep) now = -1;
+    if (best >= 0 && share >= SPRING.take && !(p.owner >= 0 && (this.teams[p.owner].side >> best) & 1)) now = best;
+    if (now === p.owner) return;
+    const was = p.owner, P = this.player;
+    p.owner = now; p.payT = 0;
+    if (now >= 0) {
+      const col = this.teams[now].color;
+      this.burst(p.x, p.y, col.main, 26, 30);
+      this.burst(p.x, p.y, '#ffffff', 8, 30);
+      this.effects.push({ type: 'wave', x: p.x, y: p.y, r: p.r, t: 0, life: 0.9, color: col.main });
+      this.sfx('spring', p.x, p.y);
+    }
+    if (P >= 0 && !p.quiet) {
+      if (now === P) this.msg(TR('Fargekilden er din! Den gir deg krystaller.'), 'good');
+      else if (was === P) this.msg(TR('Du mistet en fargekilde!'), 'alert');
+    }
+    if (this.cfg.onSpring) this.cfg.onSpring(this, p, now, was);
+  }
+  springsOf(team) { return this.springs.filter((p) => p.owner >= 0 && (this.teams[team].side >> p.owner) & 1).length; }
+
+  // ---------- rain ----------
+  // c = { x, y, r, vx, vy, until }: a cloud that drifts over the map; the rain under it washes all paint away.
+  addCloud(c) { const o = Object.assign({ id: NEXT_ID++, washT: 0, t: 0, dead: false }, c); this.clouds.push(o); return o; }
+  updateCloud(c, dt) {
+    c.t += dt;
+    c.x += c.vx * dt; c.y += c.vy * dt;
+    const m = c.r + 260;
+    if ((c.vx > 0 && c.x > this.map.pxW + m) || (c.vx < 0 && c.x < -m) || (c.vy > 0 && c.y > this.map.pxH + m) || (c.vy < 0 && c.y < -m)) c.dead = true;
+    c.washT -= dt;
+    if (c.washT > 0 || c.dry) return;
+    c.washT = 0.12;
+    const a = Math.random() * TAU, d = Math.sqrt(Math.random()) * c.r;
+    this.paint.wash(c.x + Math.cos(a) * d, c.y + Math.sin(a) * d, 26);
+  }
   msg(text, kind = 'info') { if (this.onMessage) this.onMessage(text, kind); }
   sfx(name, x, y) {
     if (!this.sound) return;
@@ -133,6 +241,7 @@ class Game {
       lastHit: -99, hitFlash: 0, attackAnim: 0, nextScan: 0, amGoal: null, anchor: null,
       stuckT: 0, stuckN: 0, lastX: x, lastY: y, repathAt: 0, mineT: 0, born: this.time,
       moving: false, paintDist: 0, dead: false, orders: [], hold: false, site: null,
+      ground: 0, groundT: 0, job: null,
     };
     this.units.push(u);
     return u;
@@ -148,9 +257,11 @@ class Game {
       built: built ? 1 : 0, queue: [], prog: 0, rally: null, cooldown: 0, target: null,
       nextScan: 0, lastHit: -99, hitFlash: 0, aim: 0, rect: [tx, ty, tx + s - 1, ty + s - 1],
       dead: false, born: this.time, started: !!built, builder: null, reassignAt: 0,
+      soakT: 0, soakR: built ? 1 : 0.3,
     };
     this.map.occupy(tx, ty, s, s, 1);
     this.buildings.push(b);
+    if (built) this.paint.fill(b.x, b.y, this.paintRadius(b), team, this.teams[team].color.main, false);
     // Shove units that stand where the building appears.
     for (const u of this.units) {
       if (u.air || u.dead) continue;
@@ -267,8 +378,27 @@ class Game {
 
   busy(u) { return u.state !== 'idle' || u.orders.length > 0; }
 
+  // "Mal her": go there and colour the ground, all round the circle. Painters paint over the enemy's colour;
+  // everyone else can only colour bare ground.
+  cmdPaint(units, x, y, queue, r = PAINT.order) {
+    x = clamp(x, 10, this.map.pxW - 10); y = clamp(y, 10, this.map.pxH - 10);
+    for (const u of units) {
+      if (u.dead || !u.def.dmg) continue;
+      const order = { kind: 'paint', x, y, r };
+      if (queue && this.busy(u)) { u.orders.push(order); continue; }
+      u.orders = []; u.hold = false;
+      this.runOrder(u, order);
+    }
+  }
+
   runOrder(u, o) {
-    u.res = null; u.anchor = null; u.site = null; u.resume = null;
+    u.res = null; u.anchor = null; u.site = null; u.resume = null; u.job = null;
+    if (o.kind === 'paint') {
+      u.target = null; u.amGoal = null; u.attackMove = false; u.path = null;
+      u.job = { x: o.x, y: o.y, r: o.r, spot: null, miss: 0, t: 0 };
+      u.state = 'paint';
+      return;
+    }
     if (o.kind === 'attack') {
       if (o.target.dead) { this.nextOrder(u); return; }
       u.target = o.target; u.state = 'attack'; u.amGoal = null; u.path = null;
@@ -291,6 +421,7 @@ class Game {
   }
 
   cmdAttack(units, target, queue) {
+    if (target.kind === 'spring') { this.cmdPaint(units, target.x, target.y, queue, target.r); return; }
     for (const u of units) {
       if (u.dead) continue;
       if (!u.def.dmg || !this.canHit(u.def, target)) { this.cmdMove([u], target.x, target.y, true, queue); continue; }
@@ -316,7 +447,7 @@ class Game {
   cmdStop(units) {
     for (const u of units) {
       u.state = 'idle'; u.path = null; u.target = null; u.amGoal = null; u.anchor = null; u.res = null;
-      u.orders = []; u.hold = false; u.site = null;
+      u.orders = []; u.hold = false; u.site = null; u.job = null;
     }
   }
 
@@ -404,10 +535,15 @@ class Game {
     if (this.resources.some((r) => !r.dead && this.distToRect(r.x, r.y, rect) < gap)) {
       return TR(d.isBase ? 'Basen må stå litt lenger unna krystallene.' : 'Ikke bygg helt inntil krystallene.');
     }
-    const near = this.buildings.some((b) => !b.dead && b.team === team && dist(b.x, b.y, cx, cy) <= BUILD_RADIUS);
-    // A new base may also go next to any crystal field: that is how you expand.
-    const nearCrystal = d.isBase && this.resources.some((r) => !r.dead && dist(r.x, r.y, cx, cy) <= EXPAND_RADIUS);
-    if (!near && !nearCrystal) return TR(d.isBase ? 'En ny base må stå ved krystaller eller nær dine bygninger.' : 'Du kan bare bygge nær dine egne bygninger.');
+    if (this.springs.some((p) => this.distToRect(p.x, p.y, rect) < 1.6 * TILE)) return TR('Ikke bygg helt inntil fargekilden.');
+    // Buildings need ground in your own colour. A new base may also go on bare ground by crystals: that is how you expand.
+    const sh = this.paint.shareRect(tx, ty, s, 1 << team);
+    if (sh.own < PAINT.build) {
+      const nearCrystal = d.isBase && this.resources.some((r) => !r.dead && dist(r.x, r.y, cx, cy) <= EXPAND_RADIUS);
+      const foe = this.paint.shareRect(tx, ty, s, this.teams[team].side).foe;
+      if (foe > 0.25) return TR('Fiendens farge ligger her. Mal over den først.');
+      if (!nearCrystal) return TR(d.isBase ? 'En ny base må stå ved krystaller, eller på din egen farge.' : 'Du kan bare bygge på din egen farge. Mal bakken først.');
+    }
     for (const u of this.units) {
       if (u.dead || u.air || !this.isEnemy(team, u.team)) continue;
       if (u.x > tx * TILE && u.x < (tx + s) * TILE && u.y > ty * TILE && u.y < (ty + s) * TILE) return TR('Fienden står i veien.');
@@ -477,6 +613,9 @@ class Game {
     for (const t of this.teams) if (t.ai && t.alive) t.ai.update(dt);
     for (const u of this.units) if (!u.dead) this.updateUnit(u, dt);
     for (const b of this.buildings) if (!b.dead) this.updateBuilding(b, dt);
+    for (const p of this.springs) this.updateSpring(p, dt);
+    for (const c of this.clouds) this.updateCloud(c, dt);
+    if (this.clouds.some((c) => c.dead)) this.clouds = this.clouds.filter((c) => !c.dead);
     this.updateProjectiles(dt);
     this.separate(dt);
     this.updateEffects(dt);
@@ -493,13 +632,19 @@ class Game {
   traitRegen(e, dt) {
     const f = this.teams[e.team].faction;
     const quiet = this.time - e.lastHit;
+    const on = e.kind === 'unit' ? this.groundOf(e) : 0;
+    // Everyone rests on their own colour. The Buzzers do not even have to wait for the fight to end.
+    if (on > 0 && e.hp < e.maxHp && (quiet > PAINT.restAfter || f === 'summ')) {
+      e.hp = Math.min(e.maxHp, e.hp + PAINT.rest * (quiet > PAINT.restAfter ? 1 : 0.5) * dt);
+    }
     if (f === 'summ' && e.hp < e.maxHp && (e.kind === 'unit' ? true : e.built >= 1)) {
-      e.hp = Math.min(e.maxHp, e.hp + (e.kind === 'unit' ? 2.5 : 4) * dt);
+      e.hp = Math.min(e.maxHp, e.hp + (e.kind === 'unit' ? 1.5 : 4) * dt);
     }
     if (f === 'stjerne' && e.kind === 'building' && e.built >= 1 && quiet > 5 && e.hp < e.maxHp) {
       e.hp = Math.min(e.maxHp, e.hp + 6 * dt);
     }
-    if (e.maxShield > 0 && quiet > 4 && e.shield < e.maxShield && (e.kind === 'unit' || e.built >= 1)) {
+    // Shields charge up again, but not on the enemy's colour; on your own they start sooner.
+    if (e.maxShield > 0 && on >= 0 && quiet > (on > 0 ? 3 : 4) && e.shield < e.maxShield && (e.kind === 'unit' || e.built >= 1)) {
       e.shield = Math.min(e.maxShield, e.shield + (e.kind === 'unit' ? 12 : 16) * dt);
     }
   }
@@ -541,15 +686,21 @@ class Game {
         break;
       }
       case 'attack': this.doAttack(u, dt); break;
+      case 'paint': this.doPaint(u, dt); break;
       case 'gather': this.doGather(u, dt); break;
       case 'return': this.doReturn(u, dt); break;
     }
 
-    // Rullebil paints the road as it rolls; everyone else leaves colourful footprints.
-    if (u.moving && !u.air) {
-      u.paintDist += d.speed * dt;
-      if (d.painter && u.paintDist > 10) { u.paintDist = 0; this.paint.splat(u.x, u.y, 12, u.team, this.teams[u.team].color.main); }
-      else if (!d.painter && u.paintDist > 30) { u.paintDist = 0; this.paint.splat(u.x + (Math.random() - 0.5) * 6, u.y + u.radius * 0.5, 5, u.team, this.teams[u.team].color.main); }
+    // Painters paint over everything they pass, also from the air. Everyone else colours only bare ground, in
+    // narrow footprints (wider when they are told to paint).
+    if (u.moving && (!u.air || d.painter)) {
+      u.paintDist += this.speedOf(u) * dt;
+      const w = d.painter || (u.state === 'paint' ? 12 : 6);
+      if (u.paintDist > w * 0.8 + (d.painter ? 0 : 10)) {
+        u.paintDist = 0;
+        if (d.painter) this.splat(u.x, u.y, w, u.team, true);
+        else this.splat(u.x + (Math.random() - 0.5) * 6, u.y + u.radius * 0.4, w, u.team, false);
+      }
     }
     u.x = clamp(u.x, 4, this.map.pxW - 4);
     u.y = clamp(u.y, 4, this.map.pxH - 4);
@@ -569,11 +720,9 @@ class Game {
 
   speedOf(u) {
     let s = u.def.speed;
-    if (!u.air) {
-      const p = this.paint.teamAt(u.x, u.y);
-      if (p === u.team) s *= 1.3;
-      else if (p >= 0 && this.isEnemy(u.team, p)) s *= 0.9;
-    }
+    const on = this.groundOf(u);
+    if (on > 0) s *= PAINT.ownSpeed;
+    else if (on < 0) s *= PAINT.foeSpeed;
     return s;
   }
 
@@ -617,6 +766,48 @@ class Game {
     else if (map.walkablePx(u.x, ny)) u.y = ny;
   }
 
+  // Colour a circle: walk to the nearest spot that still needs paint, until none is left.
+  doPaint(u, dt) {
+    const j = u.job;
+    if (!j) { this.nextOrder(u); return; }
+    // An enemy in the way comes first; then back to the brush.
+    if (this.time >= u.nextScan) {
+      u.nextScan = this.time + 0.4;
+      const t = this.findTarget(u, u.def.range + 50);
+      if (t && t.kind === 'unit') { u.target = t; u.state = 'attack'; u.anchor = { x: u.x, y: u.y }; u.path = null; return; }
+    }
+    j.t += dt;
+    const need = (x, y) => {
+      if (!this.map.walkablePx(x, y) && !u.air) return false;
+      const t = this.paint.teamAt(x, y);
+      return u.def.painter ? !(t >= 0 && (this.teams[u.team].side >> t) & 1) : t < 0;
+    };
+    if (!j.spot || (j.near && !need(j.spot.x, j.spot.y))) {
+      let best = null, bd = Infinity;
+      for (let k = 0; k < 14; k++) {
+        const a = Math.random() * TAU, d = Math.sqrt(Math.random()) * j.r;
+        const x = j.x + Math.cos(a) * d, y = j.y + Math.sin(a) * d;
+        if (x < 8 || y < 8 || x > this.map.pxW - 8 || y > this.map.pxH - 8 || !need(x, y)) continue;
+        const dd = dist(u.x, u.y, x, y);
+        // a little way off is best, so each stroke is a long one
+        const s = Math.abs(dd - 50);
+        if (s < bd) { bd = s; best = { x, y }; }
+      }
+      if (!best) {
+        if (++j.miss > 5 || j.t > 60) { u.job = null; this.nextOrder(u); }
+        return;
+      }
+      j.miss = 0;
+      j.spot = best; j.near = dist(u.x, u.y, j.x, j.y) < j.r + 40;
+      this.setPath(u, best);
+    }
+    if (j.t > 60) { u.job = null; this.nextOrder(u); return; }
+    if (this.followPath(u, dt)) j.spot = null;
+  }
+
+  // Is this unit hidden? In sneaking missions nobody sees a unit that stands still on its own colour.
+  isHidden(u) { return !!this.cfg.stealth && u.team === this.player && this.groundOf(u) > 0 && !u.moving && u.attackAnim <= 0 && this.time - (u.lastShot || -9) > 1.5; }
+
   // Move towards a target entity (or stay if in range).
   approach(u, e, dt) {
     if (!u.path || this.time >= u.repathAt) {
@@ -630,10 +821,12 @@ class Game {
   findTarget(u, range) {
     let best = null, bs = Infinity;
     const d = u.def || u;
+    if (this.peace || d.blind) return null;
+    if (u.sightMult) range = Math.max((d.range || 0) + 12, range * u.sightMult);
     for (const e of this.units) {
       if (e.dead || !this.isEnemy(u.team, e.team) || !this.canHit(d, e)) continue;
       const dd = dist(u.x, u.y, e.x, e.y) - e.radius;
-      if (dd > range) continue;
+      if (dd > range || e.def.untouchable || (this.cfg.stealth && this.isHidden(e))) continue;
       const s = dd - (e.def.dmg ? 80 : 0);
       if (s < bs) { bs = s; best = e; }
     }
@@ -659,8 +852,9 @@ class Game {
         if (!r.dead && this.canHit(d, r)) { u.target = r; return; }
       }
       // Look for something else nearby before giving up.
-      const nt = this.findTarget(u, d.sight);
+      const nt = this.findTarget(u, u.job ? d.range + 50 : d.sight);
       if (nt && (u.amGoal || u.anchor)) { u.target = nt; return; }
+      if (u.job) { u.anchor = null; u.path = null; u.job.spot = null; u.state = 'paint'; return; }
       if (u.amGoal) { u.state = 'move'; u.attackMove = true; u.goal = u.amGoal; this.setPath(u, u.amGoal); }
       else if (u.anchor && !u.hold && dist(u.x, u.y, u.anchor.x, u.anchor.y) > 40) {
         const a = u.anchor; u.anchor = null; u.state = 'move'; u.attackMove = false; u.goal = a; this.setPath(u, a);
@@ -684,7 +878,9 @@ class Game {
     }
     // Do not chase forever when we only noticed the enemy by ourselves.
     if (u.anchor && dist(u.x, u.y, u.anchor.x, u.anchor.y) > 330) {
-      const a = u.anchor; u.anchor = null; u.target = null; u.state = 'move'; u.attackMove = false; u.goal = a; this.setPath(u, a);
+      const a = u.anchor; u.anchor = null; u.target = null;
+      if (u.job) { u.state = 'paint'; u.job.spot = null; u.path = null; return; }
+      u.state = 'move'; u.attackMove = false; u.goal = a; this.setPath(u, a);
       return;
     }
     // While attack-moving, switch to a closer enemy that is already in range.
@@ -700,10 +896,12 @@ class Game {
     const d = src.def;
     src.cooldown = d.cd;
     src.attackAnim = 0.25;
+    src.lastShot = this.time;
     const team = this.teams[src.team];
     const sx = src.x, sy = src.y, sz = this.muzzleH(src), tz = this.hitH(t);
     if (src.kind === 'building') src.aim = Math.atan2(t.y - sy, t.x - sx);
-    const dmg = d.dmg * (src.kind === 'unit' ? this.dmgMult(src.team) : 1);
+    // On the enemy's colour you slip and slide, and hit 20 % weaker.
+    const dmg = d.dmg * (src.kind === 'unit' ? this.dmgMult(src.team) * (this.groundOf(src) < 0 ? PAINT.foeDmg : 1) : 1);
     if (d.attack === 'melee') {
       this.damage(t, dmg, src);
       if (d.splash) {
@@ -712,16 +910,16 @@ class Game {
           if (e === t || e.dead || e.air || !this.isEnemy(src.team, e.team)) continue;
           if (dist(t.x, t.y, e.x, e.y) - e.radius <= d.splash) this.damage(e, dmg * 0.5, src);
         }
-        this.paint.splat(t.x, t.y, d.splash * 0.7, src.team, team.color.main);
+        this.splat(t.x, t.y, d.splash * 0.7, src.team, true);
       }
       const hx = lerp(src.x, t.x, 0.6), hy = lerp(src.y, t.y, 0.6);
-      this.paint.splat(t.x + (Math.random() - 0.5) * 10, t.y + (Math.random() - 0.5) * 10, 7, src.team, team.color.main);
+      this.splat(t.x + (Math.random() - 0.5) * 10, t.y + (Math.random() - 0.5) * 10, 7, src.team, false);
       this.burst(hx, hy, team.color.main, 3, tz);
       this.sfx('bonk', src.x, src.y);
     } else if (d.attack === 'beam') {
       this.damage(t, dmg, src);
       this.effects.push({ type: 'beam', x: sx, y: sy, z: sz, x2: t.x, y2: t.y, z2: tz, color: team.color.main, t: 0, life: 0.18 });
-      if (Math.random() < 0.35) this.paint.splat(t.x, t.y, 8, src.team, team.color.main);
+      if (Math.random() < 0.35) this.splat(t.x, t.y, 9, src.team, true);
       this.sfx('beam', src.x, src.y);
     } else {
       this.projectiles.push({
@@ -763,22 +961,33 @@ class Game {
         if (b.dead || !this.isEnemy(p.team, b.team)) continue;
         if (this.distToRect(gx, gy, b.rect) <= p.splash * 0.5) this.damage(b, b === tgt ? p.dmg : p.dmg * 0.5, p.src, p.team);
       }
-      this.paint.splat(gx, gy, p.splash * 0.8, p.team, p.color);
+      this.splat(gx, gy, p.splash * 0.8, p.team, true);
       this.burst(p.tx, p.ty, p.color, 10, p.tz);
     } else {
       if (tgt && !tgt.dead) this.damage(tgt, p.dmg, p.src, p.team);
       const ox = tgt && tgt.kind === 'building' ? (Math.random() - 0.5) * tgt.radius : (Math.random() - 0.5) * 12;
       const oy = tgt && tgt.kind === 'building' ? (Math.random() - 0.5) * tgt.radius : (Math.random() - 0.5) * 12;
-      this.paint.splat(gx + ox, gy + oy, 10 + Math.random() * 5, p.team, p.color);
+      this.splat(gx + ox, gy + oy, 10 + Math.random() * 5, p.team, false);
       this.burst(p.tx, p.ty, p.color, 4, p.tz);
     }
     this.sfx('splat', p.tx, p.ty);
   }
 
   damage(t, amt, src, srcTeam) {
-    if (t.dead) return;
+    if (t.dead || t.def.untouchable) return;
+    // A warded building (a grey bubble round it) cannot be painted over yet.
+    if (t.ward) {
+      t.hitFlash = 0.12;
+      if (this.time - (t.wardT || -9) > 0.25) { t.wardT = this.time; this.effects.push({ type: 'wave', x: t.x, y: t.y, r: t.size * TILE * 0.7, t: 0, life: 0.4, color: '#ffffff' }); this.sfx('boing', t.x, t.y); }
+      if (src && src.team === this.player && this.time - (this.wardMsg || -99) > 7) { this.wardMsg = this.time; this.msg(t.ward, 'alert'); }
+      return;
+    }
     t.lastHit = this.time;
-    if (t.kind === 'unit') amt *= this.armorMult(t.team);
+    if (t.kind === 'unit') {
+      amt *= this.armorMult(t.team);
+      if (this.groundOf(t) > 0) amt *= PAINT.ownTaken; // the paint you stand on softens the splash
+      if (this.cfg.help && t.team === this.player) amt *= 0.7;
+    }
     if (t.shield > 0) { const a = Math.min(t.shield, amt); t.shield -= a; amt -= a; }
     t.hp -= amt;
     t.hitFlash = 0.12;
@@ -809,7 +1018,7 @@ class Game {
     this.teams[e.team].lost++;
     if (e.kind === 'unit') {
       this.dying.push({ e, t: 0 });
-      this.paint.splat(e.x, e.y, 24, killer ? killer.id : e.team, col);
+      this.splat(e.x, e.y, 26, killer ? killer.id : e.team, true);
       this.burst(e.x, e.y, col, 14, this.hitH(e));
       this.effects.push({ type: 'text', text: 'Poff!', x: e.x, y: e.y, z: this.hitH(e) + 22, t: 0, life: 0.9, color: col });
       this.sfx('poof', e.x, e.y);
@@ -818,7 +1027,7 @@ class Game {
       this.dying.push({ e, t: 0 });
       const s = e.size * TILE;
       for (let i = 0; i < 6; i++) {
-        this.paint.splat(e.x + (Math.random() - 0.5) * s, e.y + (Math.random() - 0.5) * s, 14 + e.size * 6, killer ? killer.id : e.team, col);
+        this.splat(e.x + (Math.random() - 0.5) * s * 1.6, e.y + (Math.random() - 0.5) * s * 1.6, 16 + e.size * 8, killer ? killer.id : e.team, true);
       }
       this.burst(e.x, e.y, col, 40, s * 0.3);
       this.burst(e.x, e.y, '#ffffff', 16, s * 0.3);
@@ -907,6 +1116,7 @@ class Game {
       return;
     }
     this.traitRegen(b, dt);
+    if (!b.noSoak) this.soak(b, dt);
     if (b.queue.length) {
       const item = b.queue[0];
       b.prog += dt;
@@ -1055,6 +1265,8 @@ class Game {
       case 'train': return { have: this.units.filter((u) => u.team === P && u.type === o.what && !u.dead).length, need: o.count || 1 };
       case 'gather': return { have: Math.floor(this.teams[P].gathered), need: o.amount };
       case 'survive': return { left: Math.max(0, o.time - this.time) };
+      case 'springs': return { have: this.springsOf(P), need: o.count || 1 };
+      case 'custom': return o.progress ? o.progress(this) : null; // { have, need } or { pct } or { left }
       default: return null;
     }
   }
@@ -1063,7 +1275,9 @@ class Game {
     const pr = this.objectiveProgress(o);
     switch (o.type) {
       case 'build': case 'train': case 'gather': return pr.have >= pr.need;
+      case 'springs': return pr.have >= pr.need;
       case 'survive': return pr.left <= 0;
+      case 'custom': return o.check(this);
       case 'destroyAll': return this.teams.every((t) => !this.isEnemy(this.player, t.id) || !t.alive || t.noDefeat);
       case 'destroyTeam': return !this.teams[o.team].alive;
       default: return false;

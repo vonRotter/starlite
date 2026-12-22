@@ -18,7 +18,7 @@ const FACTIONS = {
   stjerne: {
     id: 'stjerne', name: 'Stjernevennene', playable: true, defaultColor: 'orange',
     desc: 'Modige romfarere med malingsblastere.',
-    trait: 'Bygningene reparerer seg selv.',
+    trait: 'Bygningene reparerer seg selv. Rullebilen maler brede veier.',
     base: 'stjernestasjon', worker: 'byggebot',
     builds: ['kaserne', 'verksted', 'vakttarn', 'stjernestasjon', 'fargelab'],
     leader: 'stella',
@@ -26,7 +26,7 @@ const FACTIONS = {
   summ: {
     id: 'summ', name: 'Summerne', playable: true, defaultColor: 'pink',
     desc: 'Raske, summende småkryp som er mange sammen.',
-    trait: 'Blir friske av seg selv.',
+    trait: 'Blir friske av seg selv, og ekstra fort på sin egen farge.',
     base: 'bikube', worker: 'sankelarve',
     builds: ['klekkeri', 'vingereir', 'piggsopp', 'bikube', 'kongekammer'],
     leader: 'summa',
@@ -34,7 +34,7 @@ const FACTIONS = {
   krystall: {
     id: 'krystall', name: 'Krystallvokterne', playable: true, defaultColor: 'teal',
     desc: 'Sterke, glitrende vesener laget av lys.',
-    trait: 'Skjoldene lader seg opp igjen.',
+    trait: 'Skjoldene lader seg opp igjen, men ikke på fiendens farge.',
     base: 'krystallhjerte', worker: 'svevesonde',
     builds: ['portal', 'stjerneport', 'lystarn', 'krystallhjerte', 'lysakademi'],
     leader: 'lumi',
@@ -42,7 +42,7 @@ const FACTIONS = {
   graa: {
     id: 'graa', name: 'Gråskodda', playable: false, defaultColor: 'grey',
     desc: 'En grinete, grå sky og hjelperne hennes.',
-    trait: 'Grå og grinete.',
+    trait: 'Tåkeskyene regner grått over fargene dine.',
     base: 'skyslottet', worker: 'stovsuger',
     builds: ['taakefabrikk', 'skyverksted', 'graataarn', 'skyslottet', 'taakelab'],
     leader: 'skodda',
@@ -53,6 +53,7 @@ const FACTIONS = {
 //  hp, shield, speed (px/s), radius (px), cost, time (s), sight (px)
 //  dmg, cd (cooldown s), range (px, edge to edge), hitsAir, hitsGround (default true)
 //  attack: 'blob' (paint projectile), 'melee', 'beam'; splash (px)
+//  painter: paints over other colours wherever it goes (the number is how wide, in px)
 //  requires: building type that must be finished before this can be made
 const UNITS = {
   // --- Stjernevennene ---
@@ -69,9 +70,9 @@ const UNITS = {
   },
   rullebil: {
     faction: 'stjerne', name: 'Rullebil',
-    desc: 'Maler veien og skyter store malingsballonger.', cost: 150, time: 16,
+    desc: 'Maler over fiendens farge der den ruller. Skyter store malingsballonger.', cost: 150, time: 16,
     hp: 185, speed: 52, radius: 17, sight: 280,
-    dmg: 20, cd: 1.8, range: 190, hitsAir: false, attack: 'blob', splash: 40, projSpeed: 260, painter: true,
+    dmg: 20, cd: 1.8, range: 190, hitsAir: false, attack: 'blob', splash: 40, projSpeed: 260, painter: 21,
   },
   ballongflyer: {
     faction: 'stjerne', name: 'Ballongflyer', air: true,
@@ -99,9 +100,9 @@ const UNITS = {
   },
   spyttsnegl: {
     faction: 'summ', name: 'Spyttsnegl',
-    desc: 'Spytter maling langt. Kan treffe flyvere.', cost: 80, time: 10,
+    desc: 'Slimsporet maler over fiendens farge. Kan treffe flyvere.', cost: 80, time: 10,
     hp: 90, speed: 58, radius: 13, sight: 250,
-    dmg: 9, cd: 0.8, range: 140, hitsAir: true, attack: 'blob', projSpeed: 330,
+    dmg: 9, cd: 0.8, range: 140, hitsAir: true, attack: 'blob', projSpeed: 330, painter: 11,
   },
   vingesumm: {
     faction: 'summ', name: 'Vingesumm', air: true,
@@ -135,9 +136,9 @@ const UNITS = {
   },
   stjerneseiler: {
     faction: 'krystall', name: 'Stjerneseiler', air: true,
-    desc: 'Stort lysskip med fargestråle.', cost: 200, time: 20,
+    desc: 'Stort lysskip. Maler over fiendens farge der det flyr.', cost: 200, time: 20,
     hp: 120, shield: 100, speed: 62, radius: 18, sight: 260,
-    dmg: 5, cd: 0.33, range: 140, hitsAir: true, attack: 'beam',
+    dmg: 5, cd: 0.33, range: 140, hitsAir: true, attack: 'beam', painter: 14,
   },
   lyskjempe: {
     faction: 'krystall', name: 'Lyskjempe', heavy: true, requires: 'lysakademi',
@@ -165,9 +166,9 @@ const UNITS = {
   },
   taakesky: {
     faction: 'graa', name: 'Tåkesky', air: true,
-    desc: 'Sur sky som drypper grått regn.', cost: 120, time: 15,
+    desc: 'Sur sky. Regnet maler grått over fargene dine.', cost: 120, time: 15,
     hp: 110, speed: 70, radius: 16, sight: 240,
-    dmg: 10, cd: 1.0, range: 120, hitsAir: true, attack: 'blob', splash: 22, projSpeed: 300,
+    dmg: 10, cd: 1.0, range: 120, hitsAir: true, attack: 'blob', splash: 22, projSpeed: 300, painter: 13,
   },
   tordensky: {
     faction: 'graa', name: 'Tordensky', air: true, heavy: true, requires: 'taakelab',
@@ -292,18 +293,34 @@ const UPGRADE_ARMOR = 0.08; // -8 % damage taken per level
 for (const [k, d] of Object.entries(UNITS)) { d.key = k; d.kind = 'unit'; }
 for (const [k, d] of Object.entries(BUILDINGS)) { d.key = k; d.kind = 'building'; }
 
+// paint: how well the computer uses paint: 0 only colours free springs, 1 fights for them, 2 paints the ground before
+// an attack and rests its wounded, 3 does it all sooner
 const DIFFICULTIES = {
-  fredelig:  { name: 'Fredelig',  desc: 'Datamaskinen angriper aldri. Bare lek og bygg!', income: 0.6, firstAttack: Infinity, wave: 4, waveGrow: 0, workers: 6, think: 2.0 },
-  supersnill:{ name: 'Supersnill', desc: 'Små og sjeldne angrep.', income: 0.6, firstAttack: 330, wave: 3, waveGrow: 1, workers: 6, think: 2.0 },
-  lett:      { name: 'Lett',      desc: 'For nye kapteiner.', income: 0.85, firstAttack: 240, wave: 5, waveGrow: 2, workers: 8, think: 1.5 },
-  middels:   { name: 'Middels',   desc: 'En skikkelig utfordring.', income: 1.0, firstAttack: 170, wave: 7, waveGrow: 3, workers: 11, think: 1.0 },
-  vanskelig: { name: 'Vanskelig', desc: 'For superkapteiner!', income: 1.25, firstAttack: 120, wave: 9, waveGrow: 3, workers: 14, think: 0.7 },
+  fredelig:  { name: 'Fredelig',  desc: 'Datamaskinen angriper aldri. Bare lek og bygg!', income: 0.6, firstAttack: Infinity, wave: 4, waveGrow: 0, workers: 6, think: 2.0, paint: 0 },
+  supersnill:{ name: 'Supersnill', desc: 'Små og sjeldne angrep.', income: 0.6, firstAttack: 330, wave: 3, waveGrow: 1, workers: 6, think: 2.0, paint: 0 },
+  lett:      { name: 'Lett',      desc: 'For nye kapteiner.', income: 0.85, firstAttack: 240, wave: 5, waveGrow: 2, workers: 8, think: 1.5, paint: 1 },
+  middels:   { name: 'Middels',   desc: 'En skikkelig utfordring.', income: 1.0, firstAttack: 170, wave: 7, waveGrow: 3, workers: 11, think: 1.0, paint: 2 },
+  vanskelig: { name: 'Vanskelig', desc: 'For superkapteiner!', income: 1.25, firstAttack: 120, wave: 9, waveGrow: 3, workers: 14, think: 0.7, paint: 3 },
 };
+
+// Paint decides fights. These few numbers are the whole rule; the units themselves stay as they are.
+// Flyers never touch the ground, so none of this helps or hurts them.
+const PAINT = {
+  ownSpeed: 1.3,    // on your own colour: 30 % faster,
+  ownTaken: 0.75,   // 25 % less damage taken,
+  rest: 4,          // and 4 health a second,
+  restAfter: 3,     // once nobody has hit you for 3 seconds
+  foeSpeed: 0.8,    // on the enemy's colour: 20 % slower,
+  foeDmg: 0.8,      // and you hit 20 % weaker
+  build: 0.6,       // this much of a building's ground must be your colour
+  order: 90,        // how wide a circle "Mal her" colours
+};
+// A colour spring belongs to whoever has painted the ground round it, and gives crystals.
+const SPRING = { r: 96, take: 0.6, keep: 0.35, income: 1.2 };
 
 const UNIT_CAP = 60;
 const AIR_H = 46; // flying height of air units (world units)
 const CARRY = 5;
 const MINE_TIME = 1.4;
 const CRYSTAL_AMOUNT = 1200;
-const BUILD_RADIUS = 11 * TILE; // building must be this close to your own buildings
 const EXPAND_RADIUS = 9 * TILE; // a new base may also be placed this close to any crystal

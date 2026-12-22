@@ -190,11 +190,12 @@ class GameMap {
   }
 }
 
-// Generates a map. bases: [{tx, ty}] top-left tiles of 4x4 starting bases;
+// Generates a map. bases: [{tx, ty}] top-left tiles of 4x4 starting bases; springs: [{tx, ty}] colour springs and
+// clear: [{x, y, r}] (tiles) other spots that stay open and can be reached;
 // expansions: extra base spots that get the same cleared area and crystal arc.
 // Returns { map, crystals: [{tx, ty}] }.
 function generateMap(opts) {
-  const { w, h, seed = 1, theme = 'eng', fields = [] } = opts;
+  const { w, h, seed = 1, theme = 'eng', fields = [], springs = [] } = opts;
   const expansions = (opts.expansions || []).filter((e) => e.tx >= 1 && e.ty >= 1 && e.tx + 4 < w && e.ty + 4 < h);
   const bases = (opts.bases || []).concat(expansions);
   const th = THEMES[theme] || THEMES.eng;
@@ -203,11 +204,13 @@ function generateMap(opts) {
   const map = new GameMap(w, h, theme);
   const centers = bases.map((b) => ({ x: b.tx + 2, y: b.ty + 2 }));
   const clear = centers.map((c) => ({ x: c.x, y: c.y, r: 9.5 }))
-    .concat(fields.map((f) => ({ x: f.tx + 1, y: f.ty + 1, r: 5 })));
+    .concat(fields.map((f) => ({ x: f.tx + 1, y: f.ty + 1, r: 5 })))
+    .concat(springs.map((p) => ({ x: p.tx + 0.5, y: p.ty + 0.5, r: 4.2 })))
+    .concat(opts.clear || []);
   const isClear = (x, y) => clear.some((c) => (x - c.x) ** 2 + (y - c.y) ** 2 < c.r * c.r);
 
   // Every base must reach every other base (and every expansion field).
-  const targets = centers.concat(fields.map((f) => ({ x: f.tx + 1, y: f.ty + 1 })));
+  const targets = centers.concat(fields.map((f) => ({ x: f.tx + 1, y: f.ty + 1 })), springs.map((p) => ({ x: p.tx, y: p.ty })), (opts.clear || []).map((c) => ({ x: Math.floor(c.x), y: Math.floor(c.y) })));
   const connected = () => {
     if (targets.length < 2) return true;
     const seen = new Uint8Array(w * h);
@@ -314,7 +317,15 @@ function expansionSpots(w, h, starts) {
   const all = [
     { tx: 6, ty: cy }, { tx: w - 10, ty: cy }, { tx: cx, ty: 6 }, { tx: cx, ty: h - 10 },
     { tx: 4, ty: 4 }, { tx: w - 8, ty: 4 }, { tx: 4, ty: h - 8 }, { tx: w - 8, ty: h - 8 },
-    { tx: cx, ty: cy },
   ];
   return all.filter((e) => starts.every((s) => Math.hypot(e.tx - s.tx, e.ty - s.ty) > 12));
+}
+
+// Colour springs for free play: one in the middle and one on each side of it, as far from one start as from the other.
+function springSpots(w, h) {
+  return [
+    { tx: Math.floor(w / 2), ty: Math.floor(h / 2) },
+    { tx: Math.floor(w * 0.3), ty: Math.floor(h * 0.7) },
+    { tx: Math.floor(w * 0.7), ty: Math.floor(h * 0.3) },
+  ];
 }

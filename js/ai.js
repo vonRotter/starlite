@@ -2,6 +2,12 @@
 // A simple computer opponent: gathers, follows a small build plan, trains an
 // army, expands to new crystal fields, researches upgrades, defends its base
 // and attacks in waves that grow over time.
+//
+// It plays by the same paint rules as you do, and knows them (the harder, the better; DIFFICULTIES[...].paint):
+//  - it makes a few painters and sends them to the colour springs,
+//  - it lets you come to its own colour instead of running out to meet you,
+//  - before an attack the painters colour a place near the target, where the army gathers,
+//  - tired units walk home to their own colour and rest.
 
 class AI {
   // opts: { attack: bool, build: bool, firstAttack: s, wave: n, unitMix: {type: weight} }
@@ -28,6 +34,8 @@ class AI {
     const expand = { lett: [420, 2], middels: [280, 2], vanskelig: [200, 3] }[diffKey] || [Infinity, 1];
     this.expandAt = this.opts.expandAt != null ? this.opts.expandAt : expand[0];
     this.maxBases = this.opts.maxBases != null ? this.opts.maxBases : expand[1];
+    this.paint = this.opts.paint != null ? this.opts.paint : this.diff.paint || 0;
+    this.op = null; // the attack being prepared: { x, y, tgt, t, units }
     this.research = this.opts.research != null ? this.opts.research : diffKey === 'middels' || diffKey === 'vanskelig';
   }
 
@@ -47,6 +55,7 @@ class AI {
     const bases = blds.filter((b) => b.def.isBase && b.built >= 1);
     const workers = units.filter((u) => u.def.worker);
     const army = units.filter((u) => u.def.dmg);
+    this.army = army;
 
     for (const w of workers) if (w.state === 'idle') g.gatherNearest(w);
 
@@ -92,29 +101,38 @@ class AI {
       if (b.built < 1 || !b.def.trains || b.def.isBase || b.queue.length >= 2) continue;
       const choices = b.def.trains.filter((t) => !g.missingReq(this.team, UNITS[t]));
       if (!choices.length) continue;
-      const type = this.pickUnit(choices);
+      const type = this.pickPainter(choices, army) || this.pickUnit(choices);
       if (T.crystals - UNITS[type].cost >= reserve * 0.5) g.cmdTrain(b, type);
     }
+
+    if (this.paint >= 2) this.restTired(army, blds);
 
     // 4. Defend
     let threat = null;
     for (const u of g.units) {
-      if (u.dead || !g.isEnemy(this.team, u.team)) continue;
-      if (blds.some((b) => dist(b.x, b.y, u.x, u.y) < 360)) { threat = u; break; }
+      if (u.dead || u.def.untouchable || !g.isEnemy(this.team, u.team)) continue;
+      if (!blds.some((b) => dist(b.x, b.y, u.x, u.y) < 360)) continue;
+      // At home on our own colour we are stronger: wait there, unless somebody is already being hit.
+      const wait = this.paint >= 2 && !u.air && g.groundOf(u) >= 0 && g.time - u.lastHit > 2 && g.time - (u.lastShot || -9) > 2;
+      if (!wait) { threat = u; break; }
     }
     if (!threat && this.threat && !this.threat.dead) threat = this.threat;
     this.threat = null;
     if (threat) {
-      const defenders = army.filter((u) => !u.aiAttack || dist(u.x, u.y, threat.x, threat.y) < 500);
+      const defenders = army.filter((u) => !u.tired && (!u.aiAttack || dist(u.x, u.y, threat.x, threat.y) < 500));
       const idle = defenders.filter((u) => u.state !== 'attack');
       if (idle.length) g.cmdMove(idle, threat.x, threat.y, true);
       return;
     }
 
-    // 5. Attack
+    // 5. Colour springs
+    this.thinkSprings(army, blds);
+
+    // 6. Attack
     if (this.opts.attack === false) return;
     const home = bases[0] || blds[0];
-    const ready = army.filter((u) => !u.aiAttack && u.state === 'idle');
+    if (this.op) { this.runOp(army); return; }
+    const ready = army.filter((u) => !u.aiAttack && !u.tired && (u.state === 'idle' || u.state === 'paint'));
     // Out of crystals, or waiting too long: go with what we have so games always end.
     const broke = g.resources.length === 0 || (T.crystals < 60 && workers.every((w) => w.state === 'idle'));
     const overdue = g.time >= this.nextAttack + 90;
@@ -122,19 +140,110 @@ class AI {
     if (g.time >= this.nextAttack && ready.length && ready.length >= need) {
       const tgt = this.pickTarget(home || ready[0]);
       if (tgt) {
-        for (const u of ready) u.aiAttack = true;
-        g.cmdMove(ready, tgt.x, tgt.y, true);
+        for (const u of ready) { u.aiAttack = true; u.duty = null; }
+        this.startAttack(ready, tgt, home || ready[0]);
         this.wave = Math.min(this.wave + this.diff.waveGrow, 16);
         this.nextAttack = g.time + 40;
       }
     }
     // Attackers that finished their job keep pushing on.
     for (const u of army) {
-      if (u.aiAttack && u.state === 'idle') {
+      if (u.aiAttack && !u.tired && u.state === 'idle') {
         const tgt = this.pickTarget(u);
         if (tgt) g.cmdMove([u], tgt.x, tgt.y, true);
       }
     }
+  }
+
+  // Keep a few painters: the first after two fighters, more in a bigger army.
+  pickPainter(list, army) {
+    const type = list.find((t) => UNITS[t].painter && !(this.opts.unitMix && this.opts.unitMix[t] === 0));
+    if (!type) return null;
+    const have = army.filter((u) => u.def.painter).length + this.g.teamBuildings(this.team).reduce((n, b) => n + b.queue.filter((q) => UNITS[q] && UNITS[q].painter).length, 0);
+    const want = army.length < 2 ? 0 : Math.min(1 + this.paint, 1 + Math.floor(army.length / 5));
+    return have < want ? type : null;
+  }
+
+  // Send somebody to colour the ground round springs that are not ours. The gentle levels take only free ones.
+  thinkSprings(army, blds) {
+    const g = this.g, side = g.teams[this.team].side;
+    if (!g.springs.length || this.opts.springs === false || g.time < (this.opts.springsAt != null ? this.opts.springsAt : [90, 80, 50, 35][this.paint])) return;
+    const home = blds[0];
+    const wild = g.springs.filter((p) => !(p.owner >= 0 && (side >> p.owner) & 1) && !(this.paint === 0 && (p.owner >= 0 || p.lead >= 0 && !((side >> p.lead) & 1))));
+    if (home) wild.sort((a, b) => dist2(a.x, a.y, home.x, home.y) - dist2(b.x, b.y, home.x, home.y));
+    for (const p of wild) {
+      const on = army.filter((u) => u.duty === p.id && u.state !== 'idle' && !u.tired);
+      const foePaint = g.paint.share(p.x, p.y, p.r, side).foe > 0.35;
+      if (on.some((u) => u.def.painter) || (!foePaint && on.length >= 2)) continue;
+      const free = army.filter((u) => !u.aiAttack && !u.tired && (u.duty == null || u.state === 'idle') && u.state !== 'attack');
+      free.sort((a, b) => dist2(a.x, a.y, p.x, p.y) - dist2(b.x, b.y, p.x, p.y));
+      const brush = free.find((u) => u.def.painter);
+      if (foePaint && !brush) continue; // only a painter can paint over the enemy's colour
+      const party = brush ? [brush, ...free.filter((u) => u !== brush && !u.def.painter).slice(0, this.paint >= 2 ? 2 : 1)] : free.slice(0, 2);
+      if (!party.length) return;
+      for (const u of party) u.duty = p.id;
+      g.cmdPaint(party, p.x, p.y, false, p.r);
+      if (this.paint < 3) return; // one at a time
+    }
+  }
+
+  // With painters along, the army first gathers on a freshly painted place just outside the target's reach.
+  startAttack(units, tgt, home) {
+    const g = this.g, brushes = units.filter((u) => u.def.painter);
+    if (this.paint < 2 || !brushes.length || units.length < 5) { g.cmdMove(units, tgt.x, tgt.y, true); return; }
+    let cx = 0, cy = 0;
+    for (const u of units) { cx += u.x; cy += u.y; }
+    cx /= units.length; cy /= units.length;
+    const path = g.map.findPath(cx, cy, { x: tgt.x, y: tgt.y }, 12);
+    // walk back along the path from the target until we are out of its towers' reach
+    let spot = null, last = { x: tgt.x, y: tgt.y };
+    for (let i = path.length - 1; i >= -1 && !spot; i--) {
+      const p = i >= 0 ? path[i] : { x: cx, y: cy }, d = dist(last.x, last.y, p.x, p.y), n = Math.ceil(d / 40);
+      for (let k = 1; k <= n; k++) {
+        const x = lerp(last.x, p.x, k / n), y = lerp(last.y, p.y, k / n);
+        if (g.buildings.every((b) => !g.isEnemy(this.team, b.team) || dist(b.x, b.y, x, y) > 330)) { spot = { x, y }; break; }
+      }
+      last = p;
+    }
+    if (!spot || dist(spot.x, spot.y, cx, cy) < 200) { g.cmdMove(units, tgt.x, tgt.y, true); return; }
+    this.op = { x: spot.x, y: spot.y, tgt, t: g.time, units: units.slice() };
+    g.cmdPaint(brushes, spot.x, spot.y, false, 110);
+    g.cmdMove(units.filter((u) => !u.def.painter), spot.x, spot.y, true);
+  }
+  runOp() {
+    const g = this.g, op = this.op, side = g.teams[this.team].side;
+    op.units = op.units.filter((u) => !u.dead && !u.tired);
+    if (!op.units.length) { this.op = null; return; }
+    const there = op.units.filter((u) => dist(u.x, u.y, op.x, op.y) < 200).length / op.units.length;
+    const painted = g.paint.share(op.x, op.y, 110, side).own;
+    const waited = g.time - op.t;
+    if ((there > 0.7 && painted > 0.55) || waited > 55 || (there > 0.7 && !op.units.some((u) => u.def.painter))) {
+      const tgt = op.tgt.dead ? this.pickTarget(op.units[0]) : op.tgt;
+      if (tgt) g.cmdMove(op.units, tgt.x, tgt.y, true);
+      this.op = null;
+    }
+  }
+
+  // Tired units walk home to their own colour and rest until they are well again.
+  restTired(army, blds) {
+    const g = this.g, low = this.paint >= 3 ? 0.4 : 0.28;
+    for (const u of army) {
+      const k = (u.hp + u.shield) / (u.maxHp + u.maxShield);
+      if (u.tired) {
+        if (k > 0.85 || !blds.length) { u.tired = false; u.aiAttack = false; }
+        else if (u.state === 'idle' && g.groundOf(u) <= 0) this.goHome(u, blds);
+        continue;
+      }
+      // only when it is worth it: on the ground, away from home, and not in the very last fight
+      if (u.air || k > low || g.groundOf(u) > 0 || !blds.length || army.length < 4) continue;
+      u.tired = true; u.duty = null;
+      this.goHome(u, blds);
+    }
+  }
+  goHome(u, blds) {
+    let best = blds[0], bd = Infinity;
+    for (const b of blds) { const d = dist(b.x, b.y, u.x, u.y); if (d < bd) { bd = d; best = b; } }
+    this.g.cmdMove([u], best.x, best.y + best.radius + 24, false);
   }
 
   pickUnit(list) {
@@ -161,7 +270,10 @@ class AI {
     spots.sort((a, b) => dist2(a.tx, a.ty, home.tx, home.ty) - dist2(b.tx, b.ty, home.tx, home.ty));
     const cost = BUILDINGS[baseType].cost;
     if (T.crystals < cost) return cost;
-    g.cmdBuild(this.team, baseType, spots[0].tx, spots[0].ty);
+    // Somebody's colour on the best spot? Take the next one (or paint over it first, if we have a painter free).
+    for (const e of spots) if (g.cmdBuild(this.team, baseType, e.tx, e.ty) === null) return 0;
+    const brush = this.army.find((u) => u.def.painter && u.duty == null && !u.aiAttack && u.state === 'idle');
+    if (brush) g.cmdPaint([brush], (spots[0].tx + 2) * TILE, (spots[0].ty + 2) * TILE, false, 100);
     return 0;
   }
 
@@ -190,7 +302,7 @@ class AI {
     }
     if (best) return best;
     for (const u of g.units) {
-      if (u.dead || !g.isEnemy(this.team, u.team)) continue;
+      if (u.dead || u.def.untouchable || !g.isEnemy(this.team, u.team)) continue;
       const d = dist(from.x, from.y, u.x, u.y);
       if (d < bd) { bd = d; best = u; }
     }

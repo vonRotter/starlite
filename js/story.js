@@ -259,7 +259,7 @@ function skirmishConfig(o) {
   return {
     map: {
       w, h, seed: o.seed, theme: o.theme, bases: starts,
-      expansions: expansionSpots(w, h, starts),
+      expansions: expansionSpots(w, h, starts), springs: springSpots(w, h),
     },
     teams,
     aiOpts: three ? { 2: { targetTeam: 1 } } : {},
@@ -282,7 +282,7 @@ function demoConfig(seed) {
   let cb = cols[Math.floor(rng() * cols.length)];
   if (cb === ca) cb = cols[(cols.indexOf(ca) + 2) % cols.length];
   return {
-    map: { w, h, seed, theme: MAP_CHOICES[Math.floor(rng() * MAP_CHOICES.length)], bases: starts },
+    map: { w, h, seed, theme: MAP_CHOICES[Math.floor(rng() * MAP_CHOICES.length)], bases: starts, springs: [{ tx: w / 2, ty: h / 2 }] },
     teams: [
       { faction: a, color: ca, start: starts[0], ai: 'middels', crystals: 400 },
       { faction: b, color: cb, start: starts[1], ai: 'middels', crystals: 400 },

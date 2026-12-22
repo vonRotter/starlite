@@ -210,15 +210,6 @@ class Renderer {
     }
     const t = performance.now() / 1000;
 
-    // Build radius hint while placing
-    if (st.ghost) {
-      ctx.fillStyle = 'rgba(255,255,255,0.10)';
-      for (const b of g.buildings) {
-        if (b.team !== g.player) continue;
-        ctx.beginPath(); ctx.arc(b.x, b.y, BUILD_RADIUS, 0, TAU); ctx.fill();
-      }
-    }
-
     // Crystals
     for (const r of g.resources) {
       if (!vis(r.x, r.y, 40)) continue;

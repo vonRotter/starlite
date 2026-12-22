@@ -454,13 +454,6 @@ class Renderer3D {
     }
     // Building placement
     if (st.ghost) {
-      for (const b of g.buildings) {
-        if (b.team !== g.player) continue;
-        const m = this.pooled(this.discs, flatCircle, di++);
-        m.material = this.ringMats.disc;
-        m.position.set(b.x, 1.0 + di * 0.01, b.y);
-        m.scale.setScalar(BUILD_RADIUS);
-      }
       const gh = st.ghost, s = BUILDINGS[gh.type].size * TILE;
       const cx = gh.tx * TILE + s / 2, cz = gh.ty * TILE + s / 2;
       this.footprint.visible = true;
