@@ -65,7 +65,7 @@ const UNITS = {
   malersoldat: {
     faction: 'stjerne', name: 'Malersoldat',
     desc: 'Skyter malingsklatter. Kan treffe flyvere.', cost: 50, time: 11,
-    hp: 54, speed: 68, radius: 11, sight: 240,
+    hp: 58, speed: 68, radius: 11, sight: 240,
     dmg: 7, cd: 0.66, range: 120, hitsAir: true, attack: 'blob', projSpeed: 380,
   },
   rullebil: {
@@ -95,13 +95,13 @@ const UNITS = {
   sprettbille: {
     faction: 'summ', name: 'Sprettbille',
     desc: 'Billig og superrask. Kjemper på nært hold.', cost: 30, time: 5,
-    hp: 42, speed: 100, radius: 9, sight: 220,
+    hp: 40, speed: 100, radius: 9, sight: 220,
     dmg: 5, cd: 0.5, range: 8, hitsAir: false, attack: 'melee',
   },
   spyttsnegl: {
     faction: 'summ', name: 'Spyttsnegl',
-    desc: 'Slimsporet maler over fiendens farge. Kan treffe flyvere.', cost: 80, time: 10,
-    hp: 90, speed: 58, radius: 13, sight: 250,
+    desc: 'Slimsporet maler over fiendens farge. Kan treffe flyvere.', cost: 90, time: 11,
+    hp: 80, speed: 58, radius: 13, sight: 250,
     dmg: 9, cd: 0.8, range: 140, hitsAir: true, attack: 'blob', projSpeed: 330, painter: 11,
   },
   vingesumm: {
@@ -125,14 +125,14 @@ const UNITS = {
   lysvokter: {
     faction: 'krystall', name: 'Lysvokter',
     desc: 'Sterk kriger med lyssverd. Kjemper på nært hold.', cost: 90, time: 13,
-    hp: 80, shield: 60, speed: 72, radius: 12, sight: 230,
+    hp: 80, shield: 55, speed: 72, radius: 12, sight: 230,
     dmg: 15, cd: 1.0, range: 8, hitsAir: false, attack: 'melee',
   },
   glimtskytter: {
     faction: 'krystall', name: 'Glimtskytter',
     desc: 'Skyter langt. Kan treffe flyvere.', cost: 115, time: 14,
     hp: 80, shield: 60, speed: 70, radius: 14, sight: 270,
-    dmg: 13, cd: 1.1, range: 170, hitsAir: true, attack: 'blob', projSpeed: 420,
+    dmg: 12, cd: 1.1, range: 170, hitsAir: true, attack: 'blob', projSpeed: 420,
   },
   stjerneseiler: {
     faction: 'krystall', name: 'Stjerneseiler', air: true,
@@ -161,18 +161,18 @@ const UNITS = {
   stovdott: {
     faction: 'graa', name: 'Støvdott',
     desc: 'Liten, lodden og grinete.', cost: 35, time: 6,
-    hp: 52, speed: 90, radius: 10, sight: 220,
+    hp: 56, speed: 90, radius: 10, sight: 220,
     dmg: 7, cd: 0.6, range: 8, hitsAir: false, attack: 'melee',
   },
   graabot: {
     faction: 'graa', name: 'Gråbot',
     desc: 'Klumpete robot med grå maling.', cost: 90, time: 11,
-    hp: 115, speed: 55, radius: 14, sight: 250,
-    dmg: 9, cd: 0.8, range: 140, hitsAir: true, attack: 'blob', projSpeed: 330,
+    hp: 124, speed: 55, radius: 14, sight: 250,
+    dmg: 10, cd: 0.8, range: 145, hitsAir: true, attack: 'blob', projSpeed: 330,
   },
   taakesky: {
     faction: 'graa', name: 'Tåkesky', air: true,
-    desc: 'Sur sky. Regnet maler grått over fargene dine.', cost: 120, time: 15,
+    desc: 'Sur sky. Regnet maler grått over fargene dine.', cost: 110, time: 14,
     hp: 110, speed: 70, radius: 16, sight: 240,
     dmg: 10, cd: 1.0, range: 120, hitsAir: true, attack: 'blob', splash: 22, projSpeed: 300, painter: 13,
   },
