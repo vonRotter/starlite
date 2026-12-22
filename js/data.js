@@ -146,6 +146,12 @@ const UNITS = {
     hp: 160, shield: 300, speed: 60, radius: 19, sight: 260,
     dmg: 18, cd: 1.1, range: 110, hitsAir: true, attack: 'blob', splash: 30, projSpeed: 480,
   },
+  // A crystal child from the story who only dares to walk on colour. Nobody can hurt it, and nobody commands it.
+  glim: {
+    faction: 'krystall', name: 'Glim', untouchable: true,
+    desc: 'Tør bare gå på farger. Mal en vei!', cost: 0, time: 1,
+    hp: 60, speed: 30, radius: 11, sight: 200,
+  },
   // --- Gråskodda ---
   stovsuger: {
     faction: 'graa', name: 'Støvsuger', worker: true,
@@ -274,6 +280,24 @@ const BUILDINGS = {
     desc: 'Et boblende laboratorium. Gir Tordensky.', size: 3, hp: 800, cost: 150, time: 25,
   },
 };
+
+// The parts of Gråskodda's great machine, in the last mission. Nobody can build them.
+Object.assign(BUILDINGS, {
+  graakanon: {
+    faction: 'graa', name: 'Gråkanon', part: true,
+    desc: 'En av armene til Gråmaskinen. Skyter store, grå klatter.', size: 3, hp: 900, cost: 0, time: 1,
+    dmg: 20, cd: 1.9, range: 235, hitsAir: true, attack: 'blob', splash: 34, projSpeed: 300,
+  },
+  stovsugermunn: {
+    faction: 'graa', name: 'Sugemunnen', part: true,
+    desc: 'Suger opp malingen rundt seg. Gå unna når ringen lyser!', size: 3, hp: 1000, cost: 0, time: 1,
+  },
+  graakjerne: {
+    faction: 'graa', name: 'Gråhjertet', part: true,
+    desc: 'Hjertet i maskinen. Det åpner seg når alle de andre delene er malt.', size: 4, hp: 1600, cost: 0, time: 1,
+    dmg: 12, cd: 1.0, range: 190, hitsAir: true, attack: 'blob', projSpeed: 340,
+  },
+});
 
 // Research in the tech buildings. Three levels each; the cost and time are per level.
 const UPGRADES = {

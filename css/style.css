@@ -214,6 +214,21 @@ kbd { background: #fff; border: 2px solid var(--ink); border-bottom-width: 4px; 
 .toast.fade { opacity: 0; transition: opacity 0.5s; }
 @keyframes toastIn { from { transform: translateY(-12px) scale(0.9); opacity: 0; } to { transform: none; opacity: 1; } }
 
+#objectives .note { font-weight: 700; margin-left: 24px; font-size: 17px; display: flex; gap: 12px; flex-wrap: wrap; }
+#objectives .note i { display: inline-block; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--ink); margin-right: 5px; transform: translateY(2px); }
+#objectives .obar { position: relative; margin: 5px 0 4px 24px; height: 24px; border: 3px solid var(--ink); border-radius: 12px; background: #fff; overflow: hidden; }
+#objectives .obar div { height: 100%; background: linear-gradient(#ffe980, #ffcf0a 60%, #ff9f2e); transition: width 0.4s; }
+#objectives .obar b { position: absolute; inset: 0; text-align: center; font-size: 14px; line-height: 18px; }
+
+#say {
+  position: absolute; left: 12px; bottom: 184px; max-width: min(430px, 78vw); display: flex; align-items: center; gap: 10px;
+  background: var(--paper); border: 4px solid var(--ink); border-radius: 22px; box-shadow: 0 5px 0 var(--ink); padding: 6px 16px 6px 6px;
+  animation: pop 0.25s ease-out; pointer-events: none;
+}
+#say canvas { width: 72px; height: 72px; flex: 0 0 72px; border-radius: 50%; background: #e9f3ff; border: 3px solid var(--ink); }
+#say b { display: inline-block; font-size: 13px; color: #fff; border-radius: 8px; padding: 0 8px; }
+#say span { display: block; font-size: 17px; font-weight: 600; line-height: 1.25; margin-top: 2px; }
+
 #bottombar {
   position: absolute; left: 0; right: 0; bottom: 0; height: 172px;
   display: flex; gap: 10px; padding: 10px; align-items: stretch;
@@ -237,6 +252,17 @@ kbd { background: #fff; border: 2px solid var(--ink); border-bottom-width: 4px; 
 #selinfo .queue img { width: 36px; height: 36px; background: #fff; border: 2px solid var(--ink); border-radius: 8px; cursor: pointer; }
 #selinfo .queue img:first-child { border-color: var(--pink); }
 #selinfo .tip { font-size: 17px; line-height: 1.35; }
+
+.ground { display: inline-block; font-size: 14px; font-weight: 600; background: #eeeaf6; border: 2px solid var(--ink); border-radius: 999px; padding: 1px 10px; }
+.ground.good { background: #d9ffc4; }
+.ground.bad { background: #ffd6d6; }
+.ground-row { width: 100%; display: flex; gap: 6px; min-height: 0; }
+.ground-row:empty { display: none; }
+.pill .pips { display: flex; gap: 5px; padding-right: 2px; }
+.pill .pips i { width: 18px; height: 18px; border-radius: 50%; border: 3px solid var(--ink); background: #fff; transition: background 0.3s; }
+.pill .pips i.mine { box-shadow: 0 0 0 3px #fff, 0 0 10px 3px var(--lime); }
+.cmd.paint { background: linear-gradient(135deg, #ffe3f3, #fff 60%); color: #b3126c; }
+.cmd.paint.active { background: var(--lime); color: var(--ink); }
 
 #commands { flex: 0 1 auto; display: grid; grid-template-columns: repeat(4, 92px); grid-auto-rows: 72px; gap: 6px; align-content: start; }
 .cmd {

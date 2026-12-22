@@ -7,8 +7,8 @@ class HUD {
     const $ = (id) => document.getElementById(id);
     this.el = {
       root: $('hud'), crystals: $('crystals'), units: $('unitcount'), paint: $('paintbar'),
-      objectives: $('objectives'), toasts: $('toasts'), sel: $('selinfo'), cmds: $('commands'),
-      sound: $('btn-sound'), pause: $('btn-pause'),
+      objectives: $('objectives'), toasts: $('toasts'), say: $('say'), sel: $('selinfo'), cmds: $('commands'),
+      springs: $('springs'), sound: $('btn-sound'), pause: $('btn-pause'),
     };
     this.dirty = true;
     this.sig = '';
@@ -21,8 +21,12 @@ class HUD {
     this.game = game; this.input = input;
     this.dirty = true; this.sig = '';
     this.el.toasts.innerHTML = '';
+    this.el.say.classList.add('hidden');
+    this._objHtml = null;
     const P = game.teams[game.player];
     document.querySelector('.ico-crystal').style.backgroundImage = `url(${this.crystalIcon()})`;
+    document.querySelector('.ico-spring').style.backgroundImage = `url(${this.springIcon(P.color)})`;
+    this._spHtml = null;
     document.querySelector('.ico-unit').style.backgroundImage = `url(${Art.icon('unit', P.f.worker, P.colorKey, 48)})`;
     this.renderObjectives();
   }
@@ -49,6 +53,21 @@ class HUD {
     setTimeout(() => d.remove(), 3400);
   }
 
+  // Somebody in the story says something while you play: a face and a line, for a few seconds.
+  say(who, text) {
+    const el = this.el.say, ch = CHARS[who] || CHARS.forteller;
+    el.innerHTML = '';
+    const cv = document.createElement('canvas'); cv.width = cv.height = 120;
+    const c = cv.getContext('2d'); c.translate(60, 64); c.scale(0.55, 0.55); Art.drawPortrait(c, who, 0.6);
+    const d = document.createElement('div');
+    d.innerHTML = '<b></b><span></span>'; d.firstChild.textContent = ch.name; d.firstChild.style.background = ch.color; d.lastChild.textContent = text;
+    el.append(cv, d);
+    el.classList.remove('hidden'); el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
+    clearTimeout(this._sayT);
+    this._sayT = setTimeout(() => el.classList.add('hidden'), 3200 + text.length * 55);
+    Sound.play('say'); Sound.speak(text);
+  }
+
   renderObjectives() {
     const g = this.game;
     const parts = [];
@@ -61,6 +80,9 @@ class HUD {
       parts.push(`<div class="obj ${o.done ? 'done' : ''}"><span class="box"></span><span>${text}${extra}</span></div>`);
       if (!o.done && firstOpen) {
         firstOpen = false;
+        if (pr && pr.pct != null) parts.push(`<div class="obar"><div style="width:${Math.min(100, pr.pct).toFixed(1)}%"></div><b>${Math.floor(pr.pct)} %</b></div>`);
+        if (o.type === 'custom' && pr && pr.left != null) parts.push(`<div class="timer">${fmtTime(pr.left)}</div>`);
+        if (o.note) parts.push(`<div class="note">${o.note(g)}</div>`);
         if (o.type === 'survive') parts.push(`<div class="timer">${fmtTime(pr.left)}</div>`);
         if (o.hint) parts.push(`<div class="hint">${o.hint}</div>`);
       }
@@ -77,6 +99,10 @@ class HUD {
     if (this.paintT <= 0) {
       this.paintT = 0.5;
       this.el.paint.innerHTML = g.teams.map((t) => `<div style="width:${(g.paint.coverage(t.id) * 100).toFixed(1)}%;background:${t.color.main}"></div>`).join('');
+      const sp = g.springs.filter((p) => !p.quiet);
+      this.el.springs.classList.toggle('hidden', !sp.length);
+      const html = sp.map((p) => `<i style="background:${p.owner >= 0 ? g.teams[p.owner].color.main : '#fff'}" class="${p.owner === g.player ? 'mine' : ''}"></i>`).join('');
+      if (html !== this._spHtml) { this._spHtml = html; this.el.springs.querySelector('.pips').innerHTML = html; }
     }
     this.objT -= dt;
     if (this.objT <= 0) { this.objT = 0.25; this.renderObjectives(); }
@@ -97,7 +123,7 @@ class HUD {
     const afford = [100, 50, 30, 80, 110, 125, 150, 200, 400].map((c) => (T.crystals >= c ? 1 : 0)).join('');
     const mode = this.input.mode ? this.input.mode.type + (this.input.mode.what || '') : '';
     const tech = T.f.builds.map((b) => (g.hasBuilt(g.player, b) ? 1 : 0)).join('') + T.up.dmg + T.up.armor;
-    const st = g.selection.map((e) => (e.kind === 'unit' ? e.state + (e.hold ? 'h' : '') : e.started ? 's' : 'f')).join('');
+    const st = g.selection.map((e) => (e.kind === 'unit' ? e.state + (e.hold ? 'h' : '') + g.groundOf(e) : e.kind === 'spring' ? e.owner + ':' + Math.round(e.share * 20) : e.started ? 's' : 'f')).join('');
     return sel + '#' + afford + '#' + mode + '#' + tech + '#' + st + '#' + (this.input.sc ? 1 : 0);
   }
 
@@ -117,6 +143,10 @@ class HUD {
       if (e.kind === 'resource') {
         iconUrl = this.crystalIcon(); name = TR('Krystaller');
         desc = TR('Det er {n} krystaller igjen her.', { n: Math.ceil(e.amount) });
+      } else if (e.kind === 'spring') {
+        iconUrl = this.springIcon(e.owner >= 0 ? g.teams[e.owner].color : null); name = TR('Fargekilde');
+        desc = TR('Mal bakken rundt kilden, så er den din. Da gir den krystaller.');
+        extra = `<div class="hpbar"><div style="width:${Math.min(1, e.share / SPRING.take) * 100}%;background:${e.lead >= 0 ? g.teams[e.lead].color.main : '#fff'}"></div></div>`;
       } else {
         iconUrl = Art.icon(e.kind, e.type, team.colorKey, 96);
         name = e.def.name; desc = e.def.desc;
@@ -134,6 +164,7 @@ class HUD {
           if (T.up.dmg) up.push(`${UPGRADES.dmg.name[T.faction]} ${T.up.dmg}`);
           if (T.up.armor) up.push(`${UPGRADES.armor.name[T.faction]} ${T.up.armor}`);
           if (e.hold) up.push(TR('Holder posisjon'));
+          extra += this.groundChip(e);
           if (up.length) extra += `<p><b>${up.join(' · ')}</b></p>`;
         }
         if (e.kind === 'building' && e.queue.length && e.team === P) {
@@ -147,10 +178,29 @@ class HUD {
       return;
     }
     const team = g.teams[sel[0].team];
-    el.innerHTML = '<div class="group">' + sel.slice(0, 30).map((u, i) => `<img data-i="${i}" title="${u.def.name}" src="${Art.icon('unit', u.type, team.colorKey, 48)}">`).join('') + '</div>';
+    const fighters = sel.filter((u) => u.kind === 'unit' && u.def.dmg && !u.air);
+    const on = (v) => fighters.filter((u) => g.groundOf(u) === v).length;
+    const tally = fighters.length && sel[0].team === P ? `<div class="ground-row">${on(1) ? `<span class="ground good">${on(1)} · ${TR('På egen farge')}</span>` : ''}${on(-1) ? `<span class="ground bad">${on(-1)} · ${TR('På fiendens farge')}</span>` : ''}</div>` : '';
+    el.innerHTML = '<div class="group">' + tally + sel.slice(0, tally ? 24 : 30).map((u, i) => `<img data-i="${i}" title="${u.def.name}" src="${Art.icon('unit', u.type, team.colorKey, 48)}">`).join('') + '</div>';
     el.querySelectorAll('[data-i]').forEach((img) => img.addEventListener('click', () => {
       this.input.select([sel[parseInt(img.dataset.i, 10)]]);
     }));
+  }
+
+  // What the ground does for this unit right now.
+  groundChip(u) {
+    const g = this.game, on = g.groundOf(u);
+    if (u.air) return `<p><span class="ground">${TR('Flyr: malingen betyr ingenting her oppe')}</span></p>`;
+    if (on > 0) return `<p><span class="ground good">${TR('På egen farge: raskere, tåler mer, og blir frisk')}</span></p>`;
+    if (on < 0) return `<p><span class="ground bad">${TR('På fiendens farge: tregere og svakere')}</span></p>`;
+    return `<p><span class="ground">${TR('På bar bakke')}</span></p>`;
+  }
+
+  springIcon(col) {
+    const c = document.createElement('canvas'); c.width = c.height = 96;
+    const ctx = c.getContext('2d'); ctx.translate(48, 52); ctx.scale(1.5, 1.5);
+    Art.drawSpring(ctx, col, 0.6);
+    return c.toDataURL();
   }
 
   // Icon for an item in a building queue (unit or research).
@@ -191,7 +241,7 @@ class HUD {
         active: inp.mode && inp.mode.what === type,
         fn: () => { if (need) { this.toast(TR('Du må bygge {b} først.', { b: need }), 'alert'); Sound.play('error'); return; } inp.startBuild(type); } });
     };
-    if (inp.mode && inp.mode.type !== 'move' && inp.mode.type !== 'attack') {
+    if (inp.mode && inp.mode.type !== 'move' && inp.mode.type !== 'attack' && inp.mode.type !== 'paint') {
       const txt = TR(inp.mode.type === 'build' ? 'Avbryt bygging' : 'Avbryt');
       list.push({ text: txt, key: 'Esc', fn: () => inp.setMode(null) });
       if (inp.mode.type === 'rally') this.toastOnce(TR('Klikk der nye enheter skal samles.'));
@@ -207,6 +257,8 @@ class HUD {
             fn: () => inp.setMode(inp.mode && inp.mode.type === 'move' ? null : { type: 'move' }) });
         }
       }
+      if (own.some((u) => u.def.dmg)) list.push({ text: TR('Mal her'), key: sc ? 'M' : null, cls: 'paint', title: TR('Mal bakken i en sirkel. Malere maler også over fiendens farge.') + (sc ? ' (M)' : ''),
+        active: inp.mode && inp.mode.type === 'paint', fn: () => inp.setMode(inp.mode && inp.mode.type === 'paint' ? null : { type: 'paint' }) });
       list.push({ text: TR('Stopp'), key: sc ? 'X' : null, fn: () => { g.cmdStop(inp.ownSelectedUnits()); this.dirty = true; } });
     } else if (own.length && own[0].kind === 'building') {
       const b = own[0];
@@ -259,7 +311,7 @@ class HUD {
 
     this.cmdList = list;
     const html = list.map((c, i) => {
-      const cls = ['cmd', c.text ? 'text' : '', c.poor ? 'poor' : '', c.active ? 'active' : '', c.locked ? 'locked' : ''].join(' ');
+      const cls = ['cmd', c.text ? 'text' : '', c.poor ? 'poor' : '', c.active ? 'active' : '', c.locked ? 'locked' : '', c.cls || ''].join(' ');
       const key = c.key ? `<span class="key">${c.key}</span>` : '';
       const lock = c.locked ? `<span class="lock">${c.done ? c.locked : TR('Trenger {b}', { b: c.locked })}</span>` : '';
       if (c.text) return `<button class="${cls}" data-c="${i}" title="${c.title || ''}">${key}${c.text}</button>`;

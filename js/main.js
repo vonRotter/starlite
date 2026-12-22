@@ -30,6 +30,7 @@ const App = {
     // 'sc' = StarCraft-style controls, 'enkel' = simple click controls for young children.
     this.controls = safeStorageGet('starlite.controls', 'sc');
     this.input.sc = this.controls === 'sc';
+    this.help = !!safeStorageGet('starlite.help', false); // the player's own choice; off unless they turn it on
     this.progress = safeStorageGet('starlite.progress', { unlocked: 1, done: [] });
     tellIsland(this.progress.done); // missions won before the island listened
     this.input.onPause = () => this.togglePause();
@@ -178,23 +179,26 @@ const App = {
   },
 
   showCampaign() {
-    const icons = [['building', 'stjernestasjon', 'orange'], ['building', 'bikube', 'grey'], ['building', 'krystallhjerte', 'grey'],
-      ['building', 'krystallhjerte', 'teal'], ['building', 'skyslottet', 'grey']];
-    const cards = MISSIONS.map((m, i) => {
-      const locked = m.id > this.progress.unlocked;
-      const done = this.progress.done.includes(m.id);
-      const [k, t, c] = icons[i];
+    const cards = MISSION_ORDER.map((id, n) => {
+      const m = missionById(id), i = MISSIONS.indexOf(m), [k, t, c] = m.icon;
+      const locked = !missionOpen(id, this.progress), done = this.progress.done.includes(id);
+      // what is missing: the one before, or for the finale the first one not won yet
+      const need = id === FINALE ? MISSION_ORDER.find((x) => x !== id && !this.progress.done.includes(x)) : MISSION_ORDER[n - 1];
       return `<button class="mission ${locked ? 'locked' : ''} ${done ? 'done' : ''}" data-m="${i}" ${locked ? 'disabled' : ''}>
-        <span class="num">${m.id}</span><img src="${Art.icon(k, t, c, 160)}" alt="">
-        <h3>${m.title}</h3><p>${locked ? TR('Klar dette først: {m}', { m: MISSIONS[i - 1].title }) : m.subtitle}</p></button>`;
+        <span class="num">${n + 1}</span><img src="${Art.icon(k, t, c, 160)}" alt="">
+        <h3>${m.title}</h3><p>${locked ? TR('Klar dette først: {m}', { m: missionById(need).title }) : m.subtitle}</p></button>`;
     }).join('');
     this.show('screen-campaign', `<h2>${TR('Historien om Glimra')}</h2><div class="missions">${cards}</div>
-      <div class="row-buttons"><button class="btn white" id="c-prologue">${TR('Se starten av historien')}</button><button class="btn white" id="c-back">${TR('Tilbake')}</button></div>`);
+      <div class="row-buttons"><button class="btn white" id="c-help"></button><button class="btn white" id="c-prologue">${TR('Se starten av historien')}</button><button class="btn white" id="c-back">${TR('Tilbake')}</button></div>`);
     document.querySelectorAll('[data-m]').forEach((b) => b.addEventListener('click', () => {
       if (b.disabled) return;
       Sound.play('click');
       this.startMission(parseInt(b.dataset.m, 10));
     }));
+    const help = () => { document.getElementById('c-help').textContent = TR('Ekstra hjelp i oppdragene: {v}', { v: onOff(this.help) }); };
+    help();
+    document.getElementById('c-help').title = TR('Enhetene dine tåler mer, og du får flere krystaller fra starten.');
+    this.on('c-help', () => { this.help = !this.help; safeStorageSet('starlite.help', this.help); help(); });
     this.on('c-back', () => this.showMenu());
     this.on('c-prologue', () => { this.hideScreens(); this.dialog(PROLOGUE, () => this.showCampaign()); });
   },
@@ -277,6 +281,7 @@ const App = {
   startMission(i) {
     const m = MISSIONS[i];
     const cfg = m.setup();
+    if (this.help) { cfg.help = true; for (const t of cfg.teams) if (t.isPlayer && t.start) t.crystals = (t.crystals || 0) + 150; }
     this.startGame(cfg, { type: 'campaign', index: i }, true);
     const lines = (i === 0 && !safeStorageGet('starlite.prologueSeen', false)) ? PROLOGUE.concat(m.briefing) : m.briefing;
     safeStorageSet('starlite.prologueSeen', true);
@@ -300,6 +305,7 @@ const App = {
     g.speed = SPEEDS[this.speedIdx].v;
     g.sound = (n) => Sound.play(n);
     g.onMessage = (t, k) => this.hud.toast(t, k);
+    g.onSay = (who, t) => this.hud.say(who, t);
     g.onEnd = (r) => this.onEnd(r);
     g.onObjective = (o) => {
       if (!o) return;
@@ -316,7 +322,7 @@ const App = {
     this.cam.zoom = 1;
     this.hud.attach(g, this.input);
     this.input.attach(g, this.cam, this.hud);
-    this.input.jumpHome();
+    if (g.lookAt) this.input.centerOn(g.lookAt.x, g.lookAt.y); else this.input.jumpHome();
     this.updateSoundButton();
     if (hold) this.input.detach();
   },
@@ -378,11 +384,12 @@ const App = {
       if (this.meta.type === 'campaign' && win) {
         const m = MISSIONS[this.meta.index];
         if (!this.progress.done.includes(m.id)) this.progress.done.push(m.id);
-        this.progress.unlocked = Math.max(this.progress.unlocked, Math.min(MISSIONS.length, m.id + 1));
+        // (what older versions of the game read: the highest of the first five missions that is open)
+        if (m.id < FINALE) this.progress.unlocked = Math.max(this.progress.unlocked, m.id + 1);
         safeStorageSet('starlite.progress', this.progress);
         tellIsland(this.progress.done);
         this.dialog(m.outro, () => {
-          if (this.meta.index === MISSIONS.length - 1) this.showEnding();
+          if (m.id === FINALE) this.showEnding();
           else this.showResult(true);
         });
       } else this.showResult(win);
@@ -392,13 +399,16 @@ const App = {
   showResult(win) {
     const g = this.game, P = g.teams[g.player];
     const isCampaign = this.meta.type === 'campaign';
-    const hasNext = isCampaign && win && this.meta.index < MISSIONS.length - 1;
+    // the next mission in the story that is open (after the finale there is none)
+    const at = isCampaign ? MISSION_ORDER.indexOf(MISSIONS[this.meta.index].id) : -1;
+    const nextId = at >= 0 && win ? MISSION_ORDER[at + 1] : null;
+    const hasNext = nextId != null && missionOpen(nextId, this.progress);
     // the result card says it all: no messages left over beside it
     this.hud.el.toasts.innerHTML = '';
     this.show('screen-result', `
       <div class="result-title ${win ? '' : 'lose'}">${TR(win ? 'Hurra! Du vant!' : 'Å nei!')}</div>
       <div class="panel" style="max-width:460px;margin-top:20px">
-        ${win ? '' : `<p style="font-size:20px;margin-top:0">${TR('Det gikk ikke denne gangen, men du kan prøve igjen!')}</p>`}
+        ${win ? '' : `<p style="font-size:20px;margin-top:0">${g.failText || TR('Det gikk ikke denne gangen, men du kan prøve igjen!')}</p>`}
         <div class="stats">
           <span>${TR('Krystaller samlet')}</span><b>${Math.floor(P.gathered)}</b>
           <span>${TR('Enheter laget')}</span><b>${P.made}</b>
@@ -412,7 +422,7 @@ const App = {
         ${!win || !isCampaign ? `<button class="btn big" id="r-again">${TR(win ? 'Spill igjen' : 'Prøv igjen')}</button>` : ''}
         <button class="btn white" id="r-menu">${TR('Til menyen')}</button>
       </div>`);
-    this.on('r-next', () => this.startMission(this.meta.index + 1));
+    this.on('r-next', () => this.startMission(MISSIONS.indexOf(missionById(nextId))));
     this.on('r-again', () => this.restart());
     this.on('r-menu', () => this.quitToMenu());
   },

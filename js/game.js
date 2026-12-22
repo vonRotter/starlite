@@ -30,6 +30,7 @@ class Game {
     this.over = false;
     this.result = null; // 'win' | 'lose' | {winner}
     this.onMessage = null;
+    this.onSay = null;
     this.onEnd = null;
     this.onObjective = null;
     this.sound = null; // (name, x, y) => void
@@ -608,7 +609,7 @@ class Game {
 
   // ---------- update ----------
   update(dt) {
-    if (this.over) { this.updateEffects(dt); return; }
+    if (this.over) { this.updateEffects(dt); if (this.flood) this.updateFlood(dt); return; }
     this.time += dt;
     for (const t of this.teams) if (t.ai && t.alive) t.ai.update(dt);
     for (const u of this.units) if (!u.dead) this.updateUnit(u, dt);
@@ -662,7 +663,8 @@ class Game {
       case 'idle': {
         if (d.dmg && this.time >= u.nextScan) {
           u.nextScan = this.time + 0.3 + Math.random() * 0.1;
-          const t = this.findTarget(u, u.hold ? d.range + u.radius : d.sight);
+          let t = this.findTarget(u, u.hold ? d.range + u.radius : d.sight);
+          if (t && !this.sneakHit(u, t)) t = null;
           if (t) { u.target = t; u.state = 'attack'; u.anchor = { x: u.x, y: u.y }; u.path = null; }
         }
         break;
@@ -701,6 +703,11 @@ class Game {
         if (d.painter) this.splat(u.x, u.y, w, u.team, true);
         else this.splat(u.x + (Math.random() - 0.5) * 6, u.y + u.radius * 0.4, w, u.team, false);
       }
+      u.stillT = 0;
+    } else if (d.painter && !u.air) {
+      // A painter that has stopped makes a puddle to stand in.
+      u.stillT = (u.stillT || 0) + dt;
+      if (u.stillT > 0.35) { u.stillT = -1.2; if (this.paint.ground(u.x, u.y, this.teams[u.team].side) <= 0) { this.splat(u.x, u.y, d.painter + 12, u.team, true); u.groundT = 0; } }
     }
     u.x = clamp(u.x, 4, this.map.pxW - 4);
     u.y = clamp(u.y, 4, this.map.pxH - 4);
@@ -720,6 +727,7 @@ class Game {
 
   speedOf(u) {
     let s = u.def.speed;
+    if (u.speedMult && u.state === 'move') s *= u.speedMult;
     const on = this.groundOf(u);
     if (on > 0) s *= PAINT.ownSpeed;
     else if (on < 0) s *= PAINT.foeSpeed;
@@ -773,7 +781,8 @@ class Game {
     // An enemy in the way comes first; then back to the brush.
     if (this.time >= u.nextScan) {
       u.nextScan = this.time + 0.4;
-      const t = this.findTarget(u, u.def.range + 50);
+      let t = this.findTarget(u, u.def.range + 50);
+      if (t && !this.sneakHit(u, t)) t = null;
       if (t && t.kind === 'unit') { u.target = t; u.state = 'attack'; u.anchor = { x: u.x, y: u.y }; u.path = null; return; }
     }
     j.t += dt;
@@ -808,6 +817,9 @@ class Game {
   // Is this unit hidden? In sneaking missions nobody sees a unit that stands still on its own colour.
   isHidden(u) { return !!this.cfg.stealth && u.team === this.player && this.groundOf(u) > 0 && !u.moving && u.attackAnim <= 0 && this.time - (u.lastShot || -9) > 1.5; }
 
+  // In a sneaking mission the player's people start no fights by themselves: they wait for an order, or for somebody to attack one of them.
+  sneakHit(u, t) { return !this.cfg.stealth || u.team !== this.player || !!(t.state === 'attack' && t.target && t.target.team === u.team); }
+
   // Move towards a target entity (or stay if in range).
   approach(u, e, dt) {
     if (!u.path || this.time >= u.repathAt) {
@@ -818,11 +830,14 @@ class Game {
     if (this.followPath(u, dt)) u.path = null;
   }
 
+  // How far a guard with short sight sees (the ring round it shows this).
+  sightOf(u) { return Math.max((u.def.range || 0) + 12, u.def.sight * (u.sightMult || 1)); }
+
   findTarget(u, range) {
     let best = null, bs = Infinity;
     const d = u.def || u;
     if (this.peace || d.blind) return null;
-    if (u.sightMult) range = Math.max((d.range || 0) + 12, range * u.sightMult);
+    if (u.sightMult) range = this.sightOf(u);
     for (const e of this.units) {
       if (e.dead || !this.isEnemy(u.team, e.team) || !this.canHit(d, e)) continue;
       const dd = dist(u.x, u.y, e.x, e.y) - e.radius;
@@ -833,7 +848,7 @@ class Game {
     if (best) return best;
     if (d.hitsGround === false) return null;
     for (const b of this.buildings) {
-      if (b.dead || !this.isEnemy(u.team, b.team)) continue;
+      if (b.dead || b.ward || !this.isEnemy(u.team, b.team)) continue; // (a warded one only when told to)
       const dd = this.distToRect(u.x, u.y, b.rect);
       if (dd > range) continue;
       const s = dd - (b.def.dmg ? 60 : 0);
@@ -844,7 +859,9 @@ class Game {
 
   doAttack(u, dt) {
     const d = u.def, t = u.target;
-    if (!t || t.dead || !this.canHit(d, t)) {
+    const lost = t && !t.dead && u.team !== this.player && this.cfg.stealth && t.kind === 'unit' && this.isHidden(t);
+    if (lost) this.effects.push({ type: 'text', text: '?', x: u.x, y: u.y, z: 60, t: 0, life: 1.1, color: '#7a5cff', big: true });
+    if (!t || t.dead || lost || !this.canHit(d, t)) {
       u.target = null;
       // A building we were sent to, left for a fighter that came at us: back to it.
       if (u.resume) {
@@ -1321,10 +1338,40 @@ class Game {
     if (this.objectives.every((o) => o.done)) this.end('win');
   }
 
+  // Victory: a wave of colour rolls out over the whole planet from (x, y).
+  startFlood(x, y, colors) { this.flood = { x, y, r: 0, colors, team: this.player }; }
+  updateFlood(dt) {
+    const f = this.flood, max = Math.hypot(this.map.pxW, this.map.pxH);
+    if (f.r > max) { this.flood = null; return; }
+    const r0 = f.r;
+    f.r += (260 + f.r * 0.9) * dt;
+    for (let r = r0; r < f.r; r += 26) {
+      const n = Math.max(5, Math.floor((r * TAU) / 60));
+      for (let i = 0; i < n; i++) {
+        const a = ((i + Math.random()) / n) * TAU, x = f.x + Math.cos(a) * r, y = f.y + Math.sin(a) * r;
+        if (x < -20 || y < -20 || x > this.map.pxW + 20 || y > this.map.pxH + 20) continue;
+        const k = Math.floor(r / 90) % f.colors.length;
+        this.paint.splat(x, y, 34, f.team, f.colors[k], true);
+        if (Math.random() < 0.12) this.burst(x, y, f.colors[k], 3, 6);
+      }
+    }
+  }
+
+  // A few words from somebody in the story, while the game goes on (shown by the HUD).
+  say(who, text) { if (this.onSay) this.onSay(who, text); }
+
+  // Lost, and why: the result card says it.
+  fail(text) { if (this.over) return; this.failText = text; this.end('lose'); }
+
   end(result) {
     if (this.over) return;
     this.over = true;
     this.result = result;
+    if (result === 'win' && this.player >= 0) {
+      const b = this.buildings.find((e) => e.team === this.player && !e.dead) || this.units.find((e) => e.team === this.player && !e.dead) || { x: this.map.pxW / 2, y: this.map.pxH / 2 };
+      const c = this.teams[this.player].color;
+      this.startFlood(b.x, b.y, this.cfg.rainbow ? ['#ff3d6e', '#ff8a00', '#ffcf0a', '#4fd11a', '#2f6bff', '#9b4dff'] : [c.main, c.main, c.light]);
+    }
     if (this.onEnd) this.onEnd(result);
   }
 }

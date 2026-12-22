@@ -229,6 +229,9 @@ function generateMap(opts) {
     return targets.every((t) => seen[t.y * w + t.x]);
   };
 
+  // Rivers and other shapes a mission wants: carve(x, y) gives a tile type or null.
+  if (opts.carve) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const t = opts.carve(x, y); if (t != null) map.tiles[y * w + x] = t; }
+
   const blobCount = Math.floor((w * h * density) / 9);
   for (let i = 0; i < blobCount; i++) {
     const cx = 2 + rng() * (w - 4), cy = 2 + rng() * (h - 4);
@@ -272,7 +275,7 @@ function generateMap(opts) {
     const base = Math.atan2(dy, dx);
     // Walk outwards from the preferred direction, alternating sides, so the
     // arc slides along the map edge when a base sits in a corner.
-    const count = opts.crystalsPerBase || 8;
+    const count = opts.crystalsPerBase != null ? opts.crystalsPerBase : 8;
     let placed = 0;
     for (const rr of [5.6, 6.8]) {
       for (let k = 0; k < 42 && placed < count; k++) {

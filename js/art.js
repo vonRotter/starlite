@@ -479,6 +479,17 @@ const Art = (() => {
     if (tw > 0.7) star(ctx, 5, -10 * s, 3 + tw * 2, '#ffffff', null, 0, t);
   }
 
+  // A colour spring: a stone bowl with paint bubbling up (white when nobody owns it).
+  function drawSpring(ctx, col, t) {
+    const c = col || { main: '#ffffff', light: '#ffffff', dark: '#c9cfe0' };
+    ell(ctx, 0, 6, 20, 12, '#b9b4cc'); ell(ctx, 0, 3, 15, 8, c.main);
+    ell(ctx, -4, 1, 5, 2.4, c.light, null);
+    for (let i = 0; i < 3; i++) {
+      const k = (t * 0.7 + i / 3) % 1;
+      circ(ctx, (i - 1) * 6, 2 - k * 18, 4.5 * (1 - k * 0.6), c.main, OUTLINE, 1.6);
+    }
+  }
+
   // ---------------- portraits ----------------
   const P = {};
   P.stella = (ctx, t) => {
@@ -596,5 +607,5 @@ const Art = (() => {
     return url;
   }
 
-  return { drawUnit, drawBuilding, drawCrystal, drawPortrait, icon, circ, ell, rrect, poly, line, star, eye, cloud };
+  return { drawUnit, drawBuilding, drawCrystal, drawSpring, drawPortrait, icon, circ, ell, rrect, poly, line, star, eye, cloud };
 })();

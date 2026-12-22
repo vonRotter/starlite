@@ -210,6 +210,21 @@ class Renderer {
     }
     const t = performance.now() / 1000;
 
+    if (st.brush) {
+      ctx.globalAlpha = 0.35;
+      Art.circ(ctx, st.brush.x, st.brush.y, st.brush.r, g.teams[g.player].color.main, '#ffffff', 3);
+      ctx.globalAlpha = 1;
+    }
+    for (const p of g.springs) {
+      if (!vis(p.x, p.y, p.r)) continue;
+      ctx.setLineDash([10, 8]); ctx.lineWidth = 3;
+      ctx.strokeStyle = p.owner >= 0 ? g.teams[p.owner].color.main : 'rgba(255,255,255,0.8)';
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+      ctx.save(); ctx.translate(p.x, p.y);
+      Art.drawSpring(ctx, p.owner >= 0 ? g.teams[p.owner].color : null, t);
+      ctx.restore();
+    }
+
     // Crystals
     for (const r of g.resources) {
       if (!vis(r.x, r.y, 40)) continue;
@@ -295,6 +310,11 @@ class Renderer {
         ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.5;
         ctx.beginPath(); ctx.moveTo(e.x, e.y - e.z * 0.5); ctx.lineTo(e.x2, e.y2 - e.z2 * 0.5); ctx.stroke();
         ctx.globalAlpha = 1;
+      } else if (e.type === 'wave') {
+        ctx.globalAlpha = 0.8 * (1 - k);
+        ctx.strokeStyle = e.color; ctx.lineWidth = 8 * (1 - k) + 2;
+        ctx.beginPath(); ctx.arc(e.x, e.y, e.r * (0.2 + 0.8 * k), 0, TAU); ctx.stroke();
+        ctx.globalAlpha = 1;
       } else if (e.type === 'ring') {
         ctx.globalAlpha = 1 - k;
         ctx.strokeStyle = e.color; ctx.lineWidth = 3;
@@ -307,6 +327,17 @@ class Renderer {
         ctx.beginPath(); ctx.arc(e.x, e.y, r, 0, TAU); ctx.stroke();
         ctx.globalAlpha = 1;
       }
+    }
+
+    for (const b of g.buildings) if (b.ward) Art.circ(ctx, b.x, b.y, b.size * TILE * 0.72, 'rgba(150,155,175,0.35)', '#ffffff', 3);
+    for (const c of g.clouds) {
+      ctx.fillStyle = 'rgba(40,50,90,0.18)';
+      ctx.beginPath(); ctx.ellipse(c.x, c.y, c.r, c.r, 0, 0, TAU); ctx.fill();
+      ctx.strokeStyle = '#7fb7ff'; ctx.lineWidth = 2;
+      for (let i = 0; i < 14; i++) { const a = i * 2.4, d = c.r * Math.sqrt((i + 0.5) / 14), x = c.x + Math.cos(a) * d, y = c.y + Math.sin(a) * d, o = (t * 90 + i * 17) % 40; ctx.beginPath(); ctx.moveTo(x, y - 40 + o); ctx.lineTo(x - 2, y - 30 + o); ctx.stroke(); }
+      ctx.globalAlpha = 0.85;
+      Art.cloud(ctx, [[c.x - c.r * 0.5, c.y - 60, c.r * 0.4], [c.x, c.y - 80, c.r * 0.5], [c.x + c.r * 0.5, c.y - 60, c.r * 0.4]], '#8b93a8');
+      ctx.globalAlpha = 1;
     }
 
     // Health bars

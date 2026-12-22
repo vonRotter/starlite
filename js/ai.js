@@ -97,14 +97,18 @@ class AI {
     }
 
     // 3. Army
+    const bare = g.peace ? 1 - g.teams.reduce((n, t) => n + g.paint.coverage(t.id), 0) : 1;
     for (const b of blds) {
       if (b.built < 1 || !b.def.trains || b.def.isBase || b.queue.length >= 2) continue;
-      const choices = b.def.trains.filter((t) => !g.missingReq(this.team, UNITS[t]));
+      let choices = b.def.trains.filter((t) => !g.missingReq(this.team, UNITS[t]));
+      // in a painting contest only painters are of use once the bare ground is gone
+      if (g.peace && bare < 0.18) choices = choices.filter((t) => UNITS[t].painter);
       if (!choices.length) continue;
       const type = this.pickPainter(choices, army) || this.pickUnit(choices);
       if (T.crystals - UNITS[type].cost >= reserve * 0.5) g.cmdTrain(b, type);
     }
 
+    if (g.peace) { this.thinkCover(army, blds); return; }
     if (this.paint >= 2) this.restTired(army, blds);
 
     // 4. Defend
@@ -160,8 +164,25 @@ class AI {
     const type = list.find((t) => UNITS[t].painter && !(this.opts.unitMix && this.opts.unitMix[t] === 0));
     if (!type) return null;
     const have = army.filter((u) => u.def.painter).length + this.g.teamBuildings(this.team).reduce((n, b) => n + b.queue.filter((q) => UNITS[q] && UNITS[q].painter).length, 0);
-    const want = army.length < 2 ? 0 : Math.min(1 + this.paint, 1 + Math.floor(army.length / 5));
+    const want = this.g.peace ? 99 : army.length < 2 ? 0 : Math.min(1 + this.paint, 1 + Math.floor(army.length / 5));
     return have < want ? type : null;
+  }
+
+  // In a painting contest: colour the planet, everybody where there is most to do near them.
+  thinkCover(army, blds) {
+    const g = this.g, side = g.teams[this.team].side, R = 95;
+    for (const u of army) {
+      if (u.state !== 'idle') continue;
+      let best = null, bs = 0;
+      for (let k = 0; k < 14; k++) {
+        const near = k < 7 ? 320 : Math.max(g.map.pxW, g.map.pxH), a = Math.random() * TAU, d = Math.random() * near;
+        const x = clamp(u.x + Math.cos(a) * d, 40, g.map.pxW - 40), y = clamp(u.y + Math.sin(a) * d, 40, g.map.pxH - 40);
+        const sh = g.paint.share(x, y, R, side), gain = u.def.painter ? 1 - sh.own + sh.foe * 0.6 : 1 - sh.own - sh.foe;
+        const s = gain / (1 + dist(u.x, u.y, x, y) / 400);
+        if (s > bs) { bs = s; best = { x, y }; }
+      }
+      if (best && bs > 0.12) g.cmdPaint([u], best.x, best.y, false, R);
+    }
   }
 
   // Send somebody to colour the ground round springs that are not ours. The gentle levels take only free ones.
@@ -295,7 +316,7 @@ class AI {
     const prefer = this.opts.targetTeam;
     let best = null, bd = Infinity;
     for (const b of g.buildings) {
-      if (b.dead || !g.isEnemy(this.team, b.team)) continue;
+      if (b.dead || b.ward || !g.isEnemy(this.team, b.team)) continue;
       let d = dist(from.x, from.y, b.x, b.y);
       if (prefer != null && b.team !== prefer) d += 5000;
       if (d < bd) { bd = d; best = b; }

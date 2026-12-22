@@ -4,6 +4,7 @@
 // StarCraft mode (this.sc = true)
 //  - left click selects, drag selects many, double click / Ctrl+click selects all of a type
 //  - right click: move (plain), attack an enemy, gather crystals, return cargo, set rally point
+//  - right click on a colour spring (or M, then left click): colour the ground there
 //  - Q attack-move (then left click), X stop, H hold position, Shift queues orders
 //  - Ctrl+1-9 make a control group, 1-9 select it (press twice to jump to it)
 //  - every command button has a letter hotkey shown on it
@@ -28,7 +29,7 @@ class Input {
     this.game = null; this.cam = null; this.hud = null;
     this.enabled = false;
     this.sc = true;
-    this.mode = null; // {type:'build', what} | {type:'move'} | {type:'attack'} | {type:'rally'}
+    this.mode = null; // {type:'build', what} | {type:'move'} | {type:'attack'} | {type:'paint'} | {type:'rally'}
     this.pointers = new Map();
     this.drag = null;
     this.pan = null;
@@ -129,6 +130,10 @@ class Input {
     for (const b of front) {
       const r = R.buildingScreenBox(b);
       if (sx >= r.x0 && sx <= r.x1 && sy >= r.y0 && sy <= r.y1) return b;
+    }
+    for (const s of g.springs) {
+      const p = R.project(s.x, s.y, 16);
+      if (dist(sx, sy, p.x, p.y) < 30 * z) return s;
     }
     for (const r of g.resources) {
       const p = R.project(r.x, r.y, 10);
@@ -322,6 +327,7 @@ class Input {
       if (m.type === 'build') { this.tryPlace(w.x, w.y, shift); return; }
       if (m.type === 'attack') { this.attackClick(w.x, w.y, ent, shift); return; }
       if (m.type === 'move') { if (!shift) this.setMode(null); this.command(w.x, w.y, ent, { moveOnly: true, queue: shift }); return; }
+      if (m.type === 'paint') { this.paintClick(w.x, w.y, ent, shift); return; }
       if (m.type === 'rally') { this.setMode(null); this.setRally(w.x, w.y, ent); return; }
     }
     if (ent && ent.kind !== 'resource' && ent.team === P) {
@@ -371,6 +377,24 @@ class Input {
     Sound.play('order');
   }
 
+  // "Mal her" (M in StarCraft mode): the selected units colour the ground in a circle.
+  paintClick(x, y, ent, queue) {
+    const g = this.game, us = this.ownSelectedUnits().filter((u) => u.def.dmg);
+    if (!queue) this.setMode(null);
+    if (!us.length) return;
+    if (ent && ent.kind === 'spring') g.cmdPaint(us, ent.x, ent.y, queue, ent.r); else g.cmdPaint(us, x, y, queue);
+    this.paintHint(us, x, y);
+    g.effects.push({ type: 'ring', x, y, t: 0, life: 0.5, color: g.teams[g.player].color.main });
+    Sound.play('brush');
+  }
+  // Soldiers cannot paint over the enemy's colour: say so once in a while, and who can.
+  paintHint(us, x, y) {
+    const g = this.game, T = g.teams[g.player];
+    if (us.some((u) => u.def.painter) || g.paint.share(x, y, 60, T.side).foe < 0.3) return;
+    const who = Object.values(UNITS).find((d) => d.faction === T.faction && d.painter);
+    g.msg(TR('Bare en maler kan male over fiendens farge: {n}.', { n: who ? who.name : '' }));
+  }
+
   // Order the selected units. opts: moveOnly (never fight), attackMove (fight on the way), queue (Shift).
   command(x, y, ent, opts = {}) {
     const g = this.game, P = g.player;
@@ -383,6 +407,11 @@ class Input {
       g.cmdGather(workers, ent);
       if (fighters.length) g.cmdMove(fighters, x, y, !!opts.attackMove, q);
       color = '#5ee6ff';
+    } else if (ent && ent.kind === 'spring' && fighters.length && !opts.moveOnly) {
+      g.cmdPaint(fighters, ent.x, ent.y, q, ent.r);
+      this.paintHint(fighters, ent.x, ent.y);
+      if (workers.length) g.cmdMove(workers, x, y, false, q);
+      color = g.teams[P].color.main;
     } else if (ent && ent.team != null && ent.team >= 0 && g.isEnemy(P, ent.team) && !opts.moveOnly) {
       g.cmdAttack(fighters, ent, q);
       if (workers.length) g.cmdMove(workers, x, y, false, q);
@@ -485,7 +514,8 @@ class Input {
   }
 
   viewState() {
-    const st = { hover: this.hover, ghost: null, box: null };
+    const st = { hover: this.hover, ghost: null, box: null, brush: null };
+    if (this.mode && this.mode.type === 'paint' && this.mouse.in) st.brush = { x: this.mouse.wx, y: this.mouse.wy, r: PAINT.order };
     if (this.mode && this.mode.type === 'build' && this.mouse.in) {
       const s = BUILDINGS[this.mode.what].size;
       const tx = Math.round(this.mouse.wx / TILE - s / 2), ty = Math.round(this.mouse.wy / TILE - s / 2);
