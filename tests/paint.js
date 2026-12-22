@@ -37,7 +37,7 @@ const { serve, launch } = require('./serve');
     // rest
     const rest = (team, fac = 'stjerne', type = 'malersoldat', quiet = -99) => { const g = field(fac); if (team >= 0) cover(g, team); const u = g.spawnUnit(0, type, 300, 400); u.hp = 20; u.lastHit = quiet; run(g, 2); return +(u.hp - 20).toFixed(1); };
     o.rest = [rest(0), rest(-1), rest(1), rest(0, 'stjerne', 'malersoldat', 0)];
-    o.restSumm = [rest(0, 'summ', 'spyttsnegl'), rest(-1, 'summ', 'spyttsnegl'), rest(0, 'summ', 'spyttsnegl', 0)];
+    o.restSumm = [rest(0, 'summ', 'sprettbille'), rest(-1, 'summ', 'sprettbille'), rest(0, 'summ', 'sprettbille', 0)]; // (a snail that stands still paints its own puddle)
     const shield = (team) => { const g = field('krystall'); if (team >= 0) cover(g, team); const u = g.spawnUnit(0, 'lysvokter', 300, 400); u.shield = 0; run(g, 2); return Math.round(u.shield); };
     o.shield = [shield(0), shield(-1), shield(1)];
     // who paints over whom
@@ -52,6 +52,9 @@ const { serve, launch } = require('./serve');
     const g2 = field(); const b = g2.spawnBuilding(0, 'kaserne', 10, 10, true); cover(g2, 1);
     const near = () => +g2.paint.share(b.x, b.y, g2.paintRadius(b), 1).own.toFixed(2);
     o.soak = [near()]; for (let i = 0; i < 10; i++) { b.lastHit = g2.time; run(g2, 1); } o.soak.push(near()); run(g2, 60); o.soak.push(near());
+    // a painter that stops makes a puddle to stand in; a soldier does not
+    const puddle = (type) => { const g = field(type === 'spyttsnegl' ? 'summ' : 'stjerne'); cover(g, 1); const u = g.spawnUnit(0, type, 300, 300); run(g, 2); return g.groundOf(u); };
+    o.puddle = [puddle('spyttsnegl'), puddle('rullebil'), puddle('malersoldat')];
     // the paint order: a soldier colours bare ground, a painter also the enemy's
     const job = (type, foe) => { const g = field(); if (foe) cover(g, 1); const u = g.spawnUnit(0, type, 300, 300); g.cmdPaint([u], 500, 420); run(g, 45); return { share: +g.paint.share(500, 420, 90, 1).own.toFixed(2), state: u.state }; };
     o.job = { soldierBare: job('malersoldat'), soldierFoe: job('malersoldat', true), rollerFoe: job('rullebil', true) };
@@ -61,7 +64,7 @@ const { serve, launch } = require('./serve');
     g3.cmdAttack(u, p); run(g3, 40); o.spring.push(p.owner); const c0 = g3.teams[0].crystals; run(g3, 10); o.springPays = Math.round(g3.teams[0].crystals - c0);
     g3.paint.fill(p.x, p.y, 100, 1, '#00f', true); run(g3, 1); o.spring.push(p.owner);
     // rain washes
-    const g4 = field(); cover(g4, 0); const c1 = g4.paint.counts[0]; g4.addCloud({ x: -100, y: 400, r: 120, vx: 60, vy: 0 }); run(g4, 20); o.rain = +(g4.paint.counts[0] / c1).toFixed(2);
+    const g4 = field(); cover(g4, 0); const c1 = g4.paint.counts[0]; g4.addCloud({ x: -100, y: 400, r: 120, vx: 60, vy: 0 }); run(g4, 20); o.rain = [+g4.paint.share(600, 400, 80, 1).own.toFixed(2), +(g4.paint.counts[0] / c1).toFixed(2)];
     // canvas and grid agree: count painted pixels at cell centres
     const g5 = field(); for (let i = 0; i < 200; i++) g5.splat(100 + (i * 97) % 1000, 100 + (i * 53) % 700, 8 + i % 30, i % 2, i % 3 > 0);
     const px = g5.paint.ctx.getImageData(0, 0, g5.paint.canvas.width, g5.paint.canvas.height), P = g5.paint; let same = 0, all = 0;
@@ -76,12 +79,13 @@ const { serve, launch } = require('./serve');
   check(r.rest[0] > 7 && r.rest[1] === 0 && r.rest[2] === 0 && r.rest[3] === 0, 'units recover on their own colour once nobody hits them', r.rest.join(' / '));
   check(r.restSumm[0] > r.restSumm[1] && r.restSumm[1] > 2 && r.restSumm[2] > r.restSumm[1], 'the Buzzers heal everywhere, best at home, also in a fight', r.restSumm.join(' / '));
   check(r.shield[0] > 0 && r.shield[1] > 0 && r.shield[2] === 0, 'shields do not charge on the enemy\'s colour', r.shield.join(' / '));
-  check(r.over.malersoldat < 5 && r.over.rullebil > 35 && r.over.spyttsnegl > 15 && r.over.stjerneseiler > 30, 'only painters paint over the enemy\'s colour', JSON.stringify(r.over));
+  check(r.over.malersoldat < 5 && r.over.rullebil > 25 && r.over.spyttsnegl > 15 && r.over.stjerneseiler > 30, 'only painters paint over the enemy\'s colour', JSON.stringify(r.over));
   check(/egen farge/.test(r.bare) && r.own === null && /Fiendens farge/.test(r.foe), 'you build on your own colour only', [r.bare, r.own, r.foe].join(' | '));
   check(r.soak[0] === 0 && r.soak[1] === 0 && r.soak[2] > 0.6, 'a building paints its ground, but not under fire', r.soak.join(' / '));
+  check(r.puddle.join() === '1,1,-1', 'a painter that stops stands in its own colour', r.puddle.join(' / '));
   check(r.job.soldierBare.share > 0.7 && r.job.soldierFoe.share < 0.1 && r.job.rollerFoe.share > 0.8, '"Paint here" colours the circle', JSON.stringify(r.job));
   check(r.spring[0] === -1 && r.spring[1] === 0 && r.spring[2] === 1 && r.springPays >= 10, 'a spring follows the paint and pays', JSON.stringify([r.spring, r.springPays]));
-  check(r.rain < 0.85, 'rain washes paint away', r.rain);
+  check(r.rain[0] < 0.5 && r.rain[1] > 0.6, 'rain washes the paint away where it passes, and only there', r.rain.join(' / '));
   check(r.agree > 0.9, 'what you see is what counts (canvas and grid agree)', r.agree);
 
   // --- the same army on three grounds

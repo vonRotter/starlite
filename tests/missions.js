@@ -85,7 +85,7 @@ const { serve, launch } = require('./serve');
     const R = App.renderer, out = [];
     if (!R.setQuality) return null;
     App.frame = () => {};
-    R.setQuality(2, true); let t = 1000; R.prevNow = t; R.slow = 0;
+    R.setQuality(2, true); let t = 1000; R.prevNow = t; R.slow = 0; R.grace = 0;
     for (let i = 0; i < 600; i++) R.watchSpeed(t += 16.7); out.push(R.quality);
     R.watchSpeed(t += 5000); out.push(R.quality); // a tab that slept
     for (let i = 0; i < 80; i++) R.watchSpeed(t += 60); out.push(R.quality);

@@ -218,6 +218,7 @@ class Renderer3D {
     this.hemi.color.set(L.hemi[0]); this.hemi.groundColor.set(L.hemi[1]); this.hemi.intensity = L.hemiI;
     this.sun.color.set(L.sun); this.sun.intensity = L.sunI; this.sunDir = L.dir;
     this.setQuality(this.quality, true);
+    this.grace = performance.now() + 2500;
   }
 
   /**
@@ -670,8 +671,9 @@ class Renderer3D {
   /** Steps the detail down when the machine cannot keep up (a tab in the background does not count). */
   watchSpeed(now) {
     const ms = now - (this.prevNow || now); this.prevNow = now;
-    if (ms > 1000 || ms <= 0) { this.slow = 0; return; }
-    this.slow = Math.max(0, this.slow + (ms > 30 ? Math.min(ms, 200) : -ms * 1.5));
+    if (ms > 3000 || ms <= 0) { this.slow = 0; return; }
+    if (now < this.grace) return; // the first moments of a game are always slow
+    this.slow = Math.max(0, this.slow + (ms > 30 ? Math.min(ms, 400) : -ms * 1.5));
     if (this.slow > 2500 && this.quality > 0) { this.slow = 0; this.setQuality(this.quality - 1); }
   }
 

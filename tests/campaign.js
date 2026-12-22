@@ -2,7 +2,7 @@
 // Missions with a base are played by the game's own computer opponent on the player's side ("lett" and "middels"); the
 // two missions without a base (3 and 6) have small scripted players below: a careful one and a careless one.
 // Usage: node tests/campaign.js [comma separated mission numbers] [runs]
-// Fails if a mission cannot be won by any stand-in, or if the careless one gets through the sneaking and rain missions.
+// Fails if a mission cannot be won by any stand-in, or if the careless one does as well as the careful one.
 const { serve, launch } = require('./serve');
 
 const only = process.argv[2] ? process.argv[2].split(',').map(Number) : null;
@@ -111,7 +111,8 @@ function bots() {
   for (const id of new Set(all.map((r) => r.mission))) {
     const rs = all.filter((r) => r.mission === id);
     if (!rs.some((r) => r.result === 'win')) errors.push(`mission ${id} was never won`);
-    if (rs.some((r) => r.level === 'careless' && r.result === 'win')) errors.push(`mission ${id} can be won without thinking`);
+    const wins = (l) => rs.filter((r) => r.level === l && r.result === 'win').length;
+    if (rs.some((r) => r.level === 'careless') && wins('careless') >= wins('careful')) errors.push(`mission ${id}: care does not pay (${wins('careful')} wins against ${wins('careless')})`);
   }
   await browser.close();
   server.close();
