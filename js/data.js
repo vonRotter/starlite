@@ -64,7 +64,7 @@ const UNITS = {
   },
   malersoldat: {
     faction: 'stjerne', name: 'Malersoldat',
-    desc: 'Skyter malingsklatter. Kan treffe flyvere.', cost: 50, time: 10,
+    desc: 'Skyter malingsklatter. Kan treffe flyvere.', cost: 50, time: 10.6,
     hp: 61, speed: 68, radius: 11, sight: 240,
     dmg: 7, cd: 0.66, range: 120, hitsAir: true, attack: 'blob', projSpeed: 380,
   },

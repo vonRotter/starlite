@@ -176,19 +176,34 @@ Measured with the tests above, before and after paint began to decide fights.
 
 | Army | Before: own / bare / enemy's | After: own / bare / enemy's |
 | --- | --- | --- |
-| Stjernevennene | 31 / 44 / 94 % | 100 / 56 / 0 % |
+| Stjernevennene | 31 / 44 / 94 % | 100 / 63 / 0 % |
 | Summerne | 25 / 19 / 50 % | 100 / 56 / 0 % |
-| Krystallvokterne | 31 / 63 / 44 % | 100 / 63 / 0 % |
-| Gråskodda | 63 / 38 / 44 % | 100 / 56 / 0 % |
+| Krystallvokterne | 31 / 63 / 44 % | 100 / 31 / 0 % |
+| Gråskodda | 63 / 38 / 44 % | 100 / 44 / 0 % |
 
-**The peoples against each other** (AI against AI, *middels*, Blomsterenga; before 10 and after 20 games a pairing):
+**The peoples against each other** (AI against AI, *middels*, Blomsterenga; before 10 and after 20 games a pairing; the last column adds up five maps, two of them at *vanskelig*, 216 games for each people):
 
-| | Before | After |
-| --- | --- | --- |
-@MATRIX@
+| | Before | After | After, all maps |
+| --- | --- | --- | --- |
+| Stjernevennene | 60 % | 60 % | 56 % |
+| Summerne | 40 % | 43 % | 46 % |
+| Krystallvokterne | 60 % | 48 % | 54 % |
+| Gråskodda | 40 % | 48 % | 44 % |
+
+No people leaves 35–65 % on any of the five maps. Two levers matter: strength decides at *middels*, where crystals are short, and build time at *vanskelig*, where they are not.
+
 **The missions** (wins of the stand-in players; *weak* and *average* are the AI at *lett* and *middels*):
 
-@CAMPAIGN@
+| | Stand-ins | Wins of 10 |
+| --- | --- | --- |
+| Landingen, Summing i skogen, Hold lyset | weak / average | 10 / 10 |
+| Kappmaling | weak / weak with extra help / average | 4 / 7 / 10 |
+| En vei for Glim | careless / careful script | 0 / 10 |
+| Krystallgrotta | careless / careful script | 4 / 8 |
+| Skyslottet | weak / weak with extra help / average | 8 / 10 / 10 |
+
+The weak player's result in the two hard missions varies from round to round (Kappmaling 1 to 4, Skyslottet 4 to 8 of 10).
+
 **Frame time**, the same scene (56 units, 20 buildings) in software WebGL on the test machine, so only the comparison means anything:
 
 | | Median frame | Draw calls | Triangles |

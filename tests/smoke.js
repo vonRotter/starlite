@@ -170,7 +170,7 @@ const { serve, launch } = require('./serve');
     out.portalBuilt = !!portal;
     if (!portal) return out;
     g.cmdTrain(portal, 'lysvokter'); g.cmdTrain(portal, 'lysvokter');
-    for (let k = 0; k < 30 * 30; k++) g.update(1 / 30);
+    for (let k = 0; k < 30 * (UNITS.lysvokter.time * 2 + 4); k++) g.update(1 / 30);
     const vs = g.units.filter((u) => u.type === 'lysvokter');
     const v = vs[0];
     out.trained = vs.length;
