@@ -93,6 +93,10 @@ export function mat(color, o = {}) {
   return m;
 }
 export const outlineMat = new THREE.MeshBasicMaterial({ color: OUT, side: THREE.BackSide });
+// The white edge outside the dark one, as on a sticker: it keeps a figure clear of paint in its own colour. It is
+// drawn right after the ground and leaves no depth, so it only ever shows against the ground, never on a figure.
+export const RIM_ORDER = -1;
+const rimMat = new THREE.MeshBasicMaterial({ color: '#fffdf4', side: THREE.BackSide, depthWrite: false });
 
 // One material for everything that has been baked together (see bake): colour, roughness, and glow live in the
 // vertices. A soft rim of light makes the figures stand out from the ground.
@@ -112,28 +116,33 @@ const bakeCache = new Map();
  * Joins all the parts of a model that never move on their own into one mesh and one outline per group, so that a
  * figure costs a few draw calls instead of thirty. `moving` are the meshes the animation code moves by itself.
  */
-function bake(root, moving, key) {
+function bake(root, moving, key, rim = 0) {
   const groups = [];
   (function walk(o) { if (o.isGroup) { groups.push(o); for (const c of o.children) walk(c); } })(root);
   let made = bakeCache.get(key);
   if (!made) {
     made = groups.map((g) => {
-      const body = [], line = [];
+      const body = [], line = [], edge = [];
       for (const m of g.children) {
         if (!canBake(m, moving)) continue;
         m.updateMatrix();
         body.push([m.geometry, m.matrix, m.material]);
         for (const o of m.children) if (o.userData.isOutline) { o.updateMatrix(); line.push([o.geometry, new THREE.Matrix4().multiplyMatrices(m.matrix, o.matrix), null]); }
+        if (rim && m.children.some((o) => o.userData.isOutline)) {
+          const s = m.scale, r = m.geometry.boundingSphere.radius || 1, grow = (k) => 1 + (m.userData.ow + rim) / (r * Math.abs(k));
+          edge.push([COARSE.get(m.geometry) || m.geometry, m.matrix.clone().scale(new THREE.Vector3(grow(s.x), grow(s.y), grow(s.z))), null]);
+        }
       }
-      return { body: body.length ? join(body) : null, line: line.length ? join(line) : null };
+      return { body: body.length ? join(body) : null, line: line.length ? join(line) : null, edge: edge.length ? join(edge) : null };
     });
     bakeCache.set(key, made);
   }
   groups.forEach((g, i) => {
     for (const m of g.children.slice()) if (canBake(m, moving)) g.remove(m);
-    const { body, line } = made[i];
+    const { body, line, edge } = made[i];
     if (body) { const m = new THREE.Mesh(body, bakedMat); m.castShadow = true; m.receiveShadow = true; g.add(m); }
     if (line) { const m = new THREE.Mesh(line, outlineMat); m.userData.isOutline = true; g.add(m); }
+    if (edge) { const m = new THREE.Mesh(edge, rimMat); m.userData.isOutline = true; m.renderOrder = RIM_ORDER; g.add(m); }
   });
 }
 const canBake = (m, moving) => m.isMesh && !moving.has(m) && m.material.isMeshStandardMaterial && !m.material.transparent;
@@ -186,6 +195,7 @@ function outline(m, w) {
   o.scale.set(1 + w / (r * Math.abs(s.x)), 1 + w / (r * Math.abs(s.y)), 1 + w / (r * Math.abs(s.z)));
   o.castShadow = false;
   o.userData.isOutline = true;
+  m.userData.ow = w;
   m.add(o);
 }
 
@@ -555,9 +565,9 @@ U.tordensky = (root, c) => {
 
 export function buildUnit(type, c, grump) {
   const root = new THREE.Group();
-  root.userData.ow = 1.5;
+  root.userData.ow = 2;
   const P = (U[type] || U.malersoldat)(root, c, grump);
-  bake(root, movers(P), `u|${type}|${c.main}|${!!grump}`);
+  bake(root, movers(P), `u|${type}|${c.main}|${!!grump}`, 1.9);
   return { obj: root, parts: P };
 }
 
@@ -912,10 +922,11 @@ export function buildBuilding(type, c, grump) {
 const CRYSTAL_COLORS = [['#5ee6ff', '#d6fbff'], ['#ff8fd0', '#ffe0f2'], ['#b28cff', '#ece2ff']];
 export function buildCrystal(variant) {
   const root = new THREE.Group();
-  root.userData.ow = 1.2;
+  root.userData.ow = 1.9;
   const [col] = CRYSTAL_COLORS[variant % 3];
   crystalGem(root, -6, 0, 3, 18, 4.8, col, null, 0.35);
   crystalGem(root, 6, 0, 2, 16, 4.4, col, null, 0.35);
   crystalGem(root, 0, 0, -3, 26, 6, col, null, 0.35);
+  bake(root, new Set(), `crystal|${variant % 3}`, 1.7);
   return root;
 }

@@ -4,7 +4,7 @@
 // screen x is world x and screen y is world y squashed by sin(40).
 import * as THREE from 'three';
 import { RoomEnvironment } from '../vendor/three/addons/RoomEnvironment.js';
-import { GEO, mat, outlineMat, buildUnit, buildBuilding, buildCrystal, buildSpring } from './models3d.js';
+import { GEO, RIM_ORDER, mat, outlineMat, buildUnit, buildBuilding, buildCrystal, buildSpring } from './models3d.js';
 import { Scenery, LOOK, skyTexture } from './scenery3d.js';
 
 const PITCH = (40 * Math.PI) / 180;
@@ -125,12 +125,12 @@ class Renderer3D {
     // Flat spots under the units: a glow on their own colour, a murky ring on the enemy's, and always a ring in the
     // team's colour. `far` is the round shade used when real shadows are switched off.
     const flatInst = (map, n, o) => {
-      const m = new THREE.InstancedMesh(flatPlane, new THREE.MeshBasicMaterial(Object.assign({ map, transparent: true, depthWrite: false }, o)), n);
-      m.setColorAt(0, new THREE.Color('#ffffff')); m.count = 0; m.frustumCulled = false; m.renderOrder = 2;
+      const m = new THREE.InstancedMesh(flatPlane, new THREE.MeshBasicMaterial(Object.assign({ map, blending: THREE.CustomBlending, depthWrite: false }, o)), n);
+      m.setColorAt(0, new THREE.Color('#ffffff')); m.count = 0; m.frustumCulled = false; m.renderOrder = RIM_ORDER - 0.5; // (on the ground, under the white edges)
       this.fx.add(m);
       return m;
     };
-    this.shadeSpots = flatInst(spots.soft, 400, { opacity: 0.4, color: '#1d1438' });
+    this.shadeSpots = flatInst(spots.soft, 400, { opacity: 0.55, color: '#1d1438' }); this.shadeSpots.renderOrder += 0.2;
     this.teamSpots = flatInst(spots.halo, 400, { opacity: 0.75 });
     this.glowSpots = flatInst(spots.soft, 400, { blending: THREE.AdditiveBlending });
     this.murkSpots = flatInst(spots.soft, 400, { opacity: 0.75 });
@@ -497,7 +497,7 @@ class Renderer3D {
     for (const u of g.units) {
       if (a >= 400) break;
       const col = g.teams[u.team].color, r = u.radius * 1.55, on = u.air ? 0 : u.ground;
-      if (!this.sun.castShadow || u.air) put(this.shadeSpots, d++, u, r * 1.1, 1.1, '#1d1438');
+      put(this.shadeSpots, d++, u, r * (u.air ? 1.1 : 1.25), 1.6, '#1d1438'); // a dark foot, so that the figure stands on the light
       put(this.teamSpots, a++, u, r * (u.air ? 0.8 : 1.05), 1.5, col.main, 1);
       if (on > 0) put(this.glowSpots, b++, u, r * (2 + 0.16 * Math.sin(now * 3 + u.id)), 1.25, col.light, 0.62);
       else if (on < 0) put(this.murkSpots, c++, u, r * 1.75, 1.2, '#241a3d');

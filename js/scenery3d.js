@@ -2,7 +2,7 @@
 // everything that grows on it. Only for the eye: the game's own map (tiles, paint grid) decides where one can walk,
 // and the ground stays flat under the units, so clicking and walking are exact. Hills are light and shade.
 import * as THREE from 'three';
-import { GEO, join, mat, outlineMat } from './models3d.js';
+import { RIM_ORDER, GEO, join, mat, outlineMat } from './models3d.js';
 
 const PI = Math.PI;
 const time = { value: 0 }; // shared clock for wind and water
@@ -157,7 +157,7 @@ const GROUND_FRAG = /* glsl */ `
     float ours = smoothstep(0.6, 0.9, side), theirs = 1.0 - smoothstep(0.1, 0.4, side);
     float rim = 1.0 - smoothstep(0.62, 0.99, body);
     float swell = texture2D(uRip, vW / 420.0 + 0.3).r;
-    col *= 0.9 + 0.22 * swell;
+    col *= 0.62 + 0.24 * swell;                      // deeper than the figures: they carry the bright shade
     col = mix(col, col * 1.22 + 0.13, rim * 0.8);
     // ground held by somebody else is matt with fine stripes; ours is glossy and alive
     float stripe = smoothstep(0.34, 0.42, abs(fract((vW.x + vW.y) / 26.0) - 0.5));
@@ -167,14 +167,16 @@ const GROUND_FRAG = /* glsl */ `
     tilt = mix(tilt, tilt * 0.55 + vec2(pl - pr, pu - pd) * 1.5 + wave * (0.16 + 0.3 * ours), cover);
     // toy-like highlights: soft white streaks where the wet surface leans towards the light, and along the lit edge
     float lean = dot(wave, vec2(-0.75, 0.66)) + land.g * -0.5;
-    float shine = smoothstep(0.20, 0.26, lean) * (0.1 + 0.2 * ours) + smoothstep(0.30, 0.75, dot(vec2(pr - pl, pu - pd), vec2(0.7, 0.7))) * 0.55;
-    glow += shine * cover * (1.0 - 0.6 * theirs) * vec3(0.95, 0.97, 1.0);
+    // (in the paint's own colour: white is kept for the figures)
+    float shine = smoothstep(0.21, 0.27, lean) * (0.14 + 0.3 * ours);
+    float edge = smoothstep(0.30, 0.75, dot(vec2(pr - pl, pu - pd), vec2(0.7, 0.7))) * 0.55;
+    glow += (shine * (col * 0.9 + 0.045) + edge) * cover * (1.0 - 0.6 * theirs);
     rough = mix(rough, mix(0.17, 0.5, theirs), cover);
     float band = fract((vW.x * 0.8 - vW.y) / 520.0 - uTime * 0.07);
     glow += col * cover * (0.05 + ours * (0.07 + 0.3 * smoothstep(0.94, 0.985, band) * (1.0 - smoothstep(0.985, 1.0, band))));
     #ifndef LOW
       float spark = smoothstep(0.80, 0.9, texture2D(uRip, vW / 64.0).b) * smoothstep(0.55, 0.9, sin(uTime * 2.1 + swell * 40.0));
-      glow += spark * ours * cover * 0.5;
+      glow += spark * ours * cover * (col * 0.8 + 0.08);
     #endif
   }
 
@@ -238,6 +240,7 @@ function buildGround(r, game, L, outline) {
   };
   const mesh = new THREE.Mesh(geo, m);
   mesh.receiveShadow = true;
+  mesh.renderOrder = RIM_ORDER - 1; // first of all, so that the white edges of the figures land on it
   return { mesh, u };
 }
 
