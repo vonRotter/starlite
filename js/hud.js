@@ -180,19 +180,20 @@ class HUD {
     const team = g.teams[sel[0].team];
     const fighters = sel.filter((u) => u.kind === 'unit' && u.def.dmg && !u.air);
     const on = (v) => fighters.filter((u) => g.groundOf(u) === v).length;
-    const tally = fighters.length && sel[0].team === P ? `<div class="ground-row">${on(1) ? `<span class="ground good">${on(1)} · ${TR('På egen farge')}</span>` : ''}${on(-1) ? `<span class="ground bad">${on(-1)} · ${TR('På fiendens farge')}</span>` : ''}</div>` : '';
+    const tally = fighters.length && sel[0].team === P ? `<div class="ground-row">${on(1) ? `<span class="ground good">${this.groundIcon(1)}${on(1)} · ${TR('På egen farge')}</span>` : ''}${on(-1) ? `<span class="ground bad">${this.groundIcon(-1)}${on(-1)} · ${TR('På fiendens farge')}</span>` : ''}</div>` : '';
     el.innerHTML = '<div class="group">' + tally + sel.slice(0, tally ? 24 : 30).map((u, i) => `<img data-i="${i}" title="${u.def.name}" src="${Art.icon('unit', u.type, team.colorKey, 48)}">`).join('') + '</div>';
     el.querySelectorAll('[data-i]').forEach((img) => img.addEventListener('click', () => {
       this.input.select([sel[parseInt(img.dataset.i, 10)]]);
     }));
   }
 
+  groundIcon(on) { return `<img src="${Art.groundIcon(on)}" alt="">`; }
   // What the ground does for this unit right now.
   groundChip(u) {
     const g = this.game, on = g.groundOf(u);
     if (u.air) return `<p><span class="ground">${TR('Flyr: malingen betyr ingenting her oppe')}</span></p>`;
-    if (on > 0) return `<p><span class="ground good">${TR('På egen farge: raskere, tåler mer, og blir frisk')}</span></p>`;
-    if (on < 0) return `<p><span class="ground bad">${TR('På fiendens farge: tregere og svakere')}</span></p>`;
+    if (on > 0) return `<p><span class="ground good">${this.groundIcon(1)}${TR('På egen farge: raskere, tåler mer, og blir frisk')}</span></p>`;
+    if (on < 0) return `<p><span class="ground bad">${this.groundIcon(-1)}${TR('På fiendens farge: tregere og svakere')}</span></p>`;
     return `<p><span class="ground">${TR('På bar bakke')}</span></p>`;
   }
 

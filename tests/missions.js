@@ -35,6 +35,9 @@ const { serve, launch } = require('./serve');
     const out = {};
     // 1: taking the spring brings the first fight to our own colour
     { const g = start(1), n = () => g.units.filter((u) => u.team === 1).length, a = n(); color(g, g.springs[0].x, g.springs[0].y, 110, 0); run(g, 1); out.m1 = { before: a, after: n(), said: g.heard.join(' ') }; }
+    { const g = start(1), us = []; color(g, 700, 300, 90, 1); for (let i = 0; i < 3; i++) us.push(g.spawnUnit(0, 'malersoldat', 400 + i * 20, 300)); color(g, 420, 300, 90, 0); run(g, 0.5); const calm = g.heard.length, home = Art.showsGround(g, us[0], true);
+      us.forEach((u, i) => { u.x = 690 + i * 15; u.groundT = 0; }); run(g, 0.4); const away = Art.showsGround(g, us[0], true); run(g, 4); const later = Art.showsGround(g, us[0], false);
+      us[0].lastHit = g.time; out.badge = { calm, home, away, later, hit: Art.showsGround(g, us[0], false), said: g.heard.join(' ') }; }
     // 2: the bubble round the hive
     { const g = start(2), hive = g.buildings.find((b) => b.type === 'bikube'), me = g.spawnUnit(0, 'rullebil', 300, 300), hp = hive.hp;
       g.damage(hive, 200, me); const closed = hive.hp === hp; const [p, q] = g.springs;
@@ -69,12 +72,14 @@ const { serve, launch } = require('./serve');
     return out;
   });
   check(r.m1.after === r.m1.before + 3 && /oransje malingen/.test(r.m1.said), '1: the spring brings three visitors to your own colour', r.m1);
+  check(r.badge.home === 1 && r.badge.away === -1 && r.badge.later === 0 && r.badge.hit === -1, '1: the badge over a soldier follows the paint, and only shows when it matters', r.badge);
+  check(r.badge.calm === 0 && /rø[d]e pila/.test(r.badge.said), '1: the first steps on grey paint are explained when they happen', r.badge.said);
   check(r.m2.closed && r.m2.half && r.m2.open, '2: the hive opens when both springs are yours', r.m2);
   check(r.m3.quiet && r.m3.seen && r.m3.grey, '3: hidden only when still and on your own colour', r.m3);
   check(r.m3.asleep && r.m3.friends === 9 && r.m3.won === 'win', '3: three lights, sleeping towers, nine friends, and a painted heart wins', r.m3);
   check(r.m4.rates.every((v, i, a) => !i || v > a[i - 1] + 0.05) && r.m4.clouds === 1 && r.m4.waves === 2, '4: more wells, more light; and the rain comes', r.m4);
   check(r.m5.parts === 4 && r.m5.closed && r.m5.open && r.m5.helpers > 0 && r.m5.result === 'win', '5: the machine rises, its heart opens last, friends come', r.m5);
-  check(r.m5.warned && r.m5.own > 0.9 && r.m5.left < 0.3, '5: the mouth warns, then takes the paint', r.m5);
+  check(r.m5.warned && r.m5.own > 0.9 && r.m5.left < 0.05, '5: the mouth warns, then takes the paint', r.m5);
   check(r.m6.still && r.m6.went > 200 && r.m6.off < 5, '6: Glim walks on colour and nowhere else', r.m6);
   check(r.m6.rain === 'lose' && /Regnet/.test(r.m6.why), '6: the rain catches up', r.m6.why);
   check(r.m7.calm && r.m7.even === 'lose' && r.m7.ahead === 'win', '7: no fighting, and the most paint wins', r.m7);

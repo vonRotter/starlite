@@ -254,6 +254,7 @@ kbd { background: #fff; border: 2px solid var(--ink); border-bottom-width: 4px; 
 #selinfo .tip { font-size: 17px; line-height: 1.35; }
 
 .ground { display: inline-block; font-size: 14px; font-weight: 600; background: #eeeaf6; border: 2px solid var(--ink); border-radius: 999px; padding: 1px 10px; }
+#selinfo .ground img { width: 20px; height: 20px; vertical-align: -5px; margin: 0 4px 0 -4px; }
 .ground.good { background: #d9ffc4; }
 .ground.bad { background: #ffd6d6; }
 .ground-row { width: 100%; display: flex; gap: 6px; min-height: 0; }

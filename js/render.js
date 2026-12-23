@@ -342,7 +342,11 @@ class Renderer {
 
     // Health bars
     for (const b of g.buildings) if (vis(b.x, b.y, b.radius)) this.drawBars(b, selected.has(b));
-    for (const u of g.units) if (vis(u.x, u.y, 30)) this.drawBars(u, selected.has(u));
+    for (const u of g.units) if (vis(u.x, u.y, 30)) {
+      this.drawBars(u, selected.has(u));
+      const on = g.player >= 0 ? Art.showsGround(g, u, selected.has(u)) : 0;
+      if (on) Art.groundBadge(ctx, u.x - u.radius - 12, u.y - u.radius - 12, on, 0.8);
+    }
 
     // Rally point of a selected building
     for (const e of g.selection) {

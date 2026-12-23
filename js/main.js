@@ -210,7 +210,7 @@ const App = {
 
   showHowto() {
     const P = 'orange';
-    const tip = (title, text, img) => `<div class="tip">${img ? `<img src="${img}" alt="">` : ''}<h4>${TR(title)}</h4><p>${TR(text)}</p></div>`;
+    const tip = (title, text, img, more) => `<div class="tip">${more || ''}${img ? `<img src="${img}" alt="">` : ''}<h4>${TR(title)}</h4><p>${TR(text)}</p></div>`;
     this.show('screen-howto', `<h2>${TR('Slik spiller du')}</h2><div class="panel"><div class="howto">
       ${tip('1. Velg', 'Klikk på en soldat for å velge den. Dra en firkant rundt mange soldater for å velge alle sammen.', Art.icon('unit', 'malersoldat', P, 64))}
       ${tip('2. Gå og mal', 'Høyreklikk på bakken for å gå dit, eller på en fiende for å angripe. Trykk Q og klikk for å slåss med alt på veien.', Art.icon('unit', 'rullebil', P, 64))}
@@ -218,9 +218,9 @@ const App = {
       ${tip('4. Bygg', 'Velg en bygger, trykk på en bygning nede til høyre, og klikk der den skal stå, på din egen farge. Byggeren går dit og setter i gang.', Art.icon('building', 'kaserne', P, 64))}
       ${tip('5. Utvid', 'Bygg en ny base ved et krystallfelt et annet sted på kartet. Da får du mer krystaller og kan bygge der også.', Art.icon('building', 'stjernestasjon', P, 64))}
       ${tip('6. Forsk', 'Bygg Fargelab (eller det ditt folk har) for å forske fram sterkere maling og drakter, og for å lage en kjempeenhet.', Art.icon('unit', 'malerrobot', P, 64))}
-      ${tip('7. Slåss på din egen farge', 'Der går du fortere, tåler mer, og blir frisk igjen. På fiendens farge er du tregere og svakere. Den blanke malingen er din, den stripete er fiendens.', Art.icon('unit', 'ballongflyer', P, 64))}
+      ${tip('7. Slåss på din egen farge', 'Der går du fortere, tåler mer, og blir frisk igjen. På fiendens farge er du tregere og svakere. Grønt skjold: fargen hjelper. Rød pil: fargen er imot deg. Den blanke malingen er din, den stripete er fiendens.', null, `<div class="badges"><img src="${Art.groundIcon(1)}" alt=""><img src="${Art.groundIcon(-1)}" alt=""></div>`)}
       ${tip('8. Mal før du angriper', 'Bare malere kan male over fiendens farge: rullebilen, spyttsneglen, stjerneseileren og tåkeskyen. Velg en, og trykk «Mal her» (M).', Art.icon('unit', 'spyttsnegl', 'pink', 64))}
-      ${tip('9. Ta fargekildene', 'Mal bakken rundt en fargekilde, så gir den deg krystaller så lenge fargen er din.', Art.icon('unit', 'stjerneseiler', 'teal', 64))}
+      ${tip('9. Ta fargekildene', 'Mal bakken rundt en fargekilde, så gir den deg krystaller så lenge fargen er din.', this.hud.springIcon(COLORS[P]))}
       ${tip('10. Vinn', 'Mal over alle bygningene til fienden. Da blir de glade og fargerike igjen!', Art.icon('building', 'skyslottet', 'grey', 64))}
       </div>
       <div class="keys">${LANG === 'en' ? TR('HOWTO_KEYS') : `<b>Alltid:</b> <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> eller piltaster flytter kartet · musehjulet zoomer ·

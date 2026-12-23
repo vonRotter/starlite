@@ -633,6 +633,29 @@ const Art = (() => {
     (P[who] || P.forteller)(ctx, t);
   }
 
+  // What the paint does for a figure: a green shield on its own colour, a red arrow down on the enemy's.
+  function groundBadge(ctx, x, y, on, s = 1) {
+    ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.lineJoin = 'round';
+    ctx.beginPath();
+    if (on > 0) { ctx.moveTo(0, -9); ctx.quadraticCurveTo(4, -6, 8, -6); ctx.quadraticCurveTo(8.5, 5, 0, 10); ctx.quadraticCurveTo(-8.5, 5, -8, -6); ctx.quadraticCurveTo(-4, -6, 0, -9); }
+    else { ctx.moveTo(-3.6, -9); ctx.lineTo(3.6, -9); ctx.lineTo(3.6, 0); ctx.lineTo(8.5, 0); ctx.lineTo(0, 10); ctx.lineTo(-8.5, 0); ctx.lineTo(-3.6, 0); }
+    ctx.closePath();
+    ctx.lineWidth = 6; ctx.strokeStyle = '#ffffff'; ctx.stroke(); path(ctx, on > 0 ? '#3ddc62' : '#ff4d5e', OUTLINE, 2.4);
+    if (on > 0) { ctx.beginPath(); ctx.moveTo(-3.6, 0); ctx.lineTo(-0.8, 3.2); ctx.lineTo(4, -2.6); ctx.lineWidth = 2.6; ctx.lineCap = 'round'; ctx.strokeStyle = '#ffffff'; ctx.stroke(); }
+    ctx.restore();
+  }
+  /** Is it time to show that badge? When a figure fights, when it is picked, and just after the ground under it changed. */
+  function showsGround(g, u, picked) {
+    const on = u.air || u.def.worker ? 0 : u.ground || 0;
+    if (on !== u.badgeOn) { u.badgeT = u.badgeOn == null ? -9 : g.time; u.badgeOn = on; }
+    return on && (picked || g.time - u.lastHit < 3 || (u.state === 'attack' && u.target) || g.time - u.badgeT < 2.5) ? on : 0;
+  }
+  const badgeUrl = {};
+  function groundIcon(on) {
+    if (!badgeUrl[on]) { const cv = document.createElement('canvas'); cv.width = cv.height = 48; groundBadge(cv.getContext('2d'), 24, 24, on, 1.9); badgeUrl[on] = cv.toDataURL(); }
+    return badgeUrl[on];
+  }
+
   // Small cached icons for buttons.
   const iconCache = new Map();
   function icon(kind, type, colorKey, size = 64) {
@@ -664,5 +687,5 @@ const Art = (() => {
     return url;
   }
 
-  return { drawUnit, drawBuilding, drawCrystal, drawSpring, drawPortrait, icon, circ, ell, rrect, poly, line, star, eye, cloud };
+  return { drawUnit, drawBuilding, drawCrystal, drawSpring, drawPortrait, icon, groundBadge, groundIcon, showsGround, circ, ell, rrect, poly, line, star, eye, cloud };
 })();

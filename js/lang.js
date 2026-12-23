@@ -91,7 +91,7 @@ const EN = {
   '6. Forsk': '6. Research',
   'Bygg Fargelab (eller det ditt folk har) for å forske fram sterkere maling og drakter, og for å lage en kjempeenhet.': 'Build a Colour Lab (or what your people have) to research stronger paint and suits, and to make a giant unit.',
   '7. Slåss på din egen farge': '7. Fight on your own colour',
-  'Der går du fortere, tåler mer, og blir frisk igjen. På fiendens farge er du tregere og svakere. Den blanke malingen er din, den stripete er fiendens.': "There you walk faster, can take more, and get well again. On the enemy's colour you are slower and weaker. The glossy paint is yours, the striped paint is the enemy's.",
+  'Der går du fortere, tåler mer, og blir frisk igjen. På fiendens farge er du tregere og svakere. Grønt skjold: fargen hjelper. Rød pil: fargen er imot deg. Den blanke malingen er din, den stripete er fiendens.': "There you walk faster, can take more, and get well again. On the enemy's colour you are slower and weaker. Green shield: the colour helps. Red arrow: the colour is against you. The glossy paint is yours, the striped paint is the enemy's.",
   '8. Mal før du angriper': '8. Paint before you attack',
   'Bare malere kan male over fiendens farge: rullebilen, spyttsneglen, stjerneseileren og tåkeskyen. Velg en, og trykk «Mal her» (M).': 'Only painters can paint over the enemy\'s colour: the Roller Car, the Spit Snail, the Star Sailor, and the Fog Cloud. Pick one, and press "Paint here" (M).',
   '9. Ta fargekildene': '9. Take the colour springs',
@@ -389,7 +389,8 @@ const EN = {
   'Mal bakken rundt fargekilden': 'Paint the ground around the colour spring',
   'Trykk på «Alle soldater» (F2). Høyreklikk så på fargekilden midt på kartet. Når bakken rundt er malt, gir kilden deg krystaller.': 'Press "All soldiers" (F2). Then right-click the colour spring in the middle of the map. When the ground around it is painted, the spring gives you crystals.',
   'Blir soldatene slitne, så la dem hvile på din egen farge: der blir de friske. Når de er klare, trykk F2 og høyreklikk på den grå fabrikken langt til høyre.': 'If the soldiers get tired, let them rest on your own colour: they get well there. When they are ready, press F2 and right-click the grey factory far to the right.',
-  'Tre støvdotter kommer! Bli stående på den oransje malingen. Der tåler dere mer enn dem!': 'Three dust bunnies are coming! Stay on the orange paint. There you can take more than they can!',
+  'Tre støvdotter kommer! Bli stående på den oransje malingen. Det grønne skjoldet betyr at fargen hjelper dere!': 'Three dust bunnies are coming! Stay on the orange paint. The green shield means the colour is helping you!',
+  'Nå står dere på grå maling! Den røde pila betyr at dere går saktere og treffer svakere. Blir det for tøft, så gå tilbake til den oransje malingen.': 'Now you are standing on grey paint! The red arrow means you walk slower and hit weaker. If it gets too tough, go back to the orange paint.',
   'Bra! Vent litt på din egen farge til alle er friske. I leiren er bakken grå, og da er det de som er sterkest.': 'Good! Wait on your own colour until everyone is well. In their camp the ground is grey, and there they are the strongest.',
   // ---- mission 2
   'Mal over de grå kildene': 'Paint over the grey springs',

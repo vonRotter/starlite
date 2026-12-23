@@ -723,6 +723,8 @@ class Renderer3D {
       const p = this.project(u.x, u.y, (u.air ? AIR_H + u.radius * 1.5 : u.radius * 3.1) + 8);
       if (!vis(p)) continue;
       this.bar(u, p, selected.has(u), Math.max(22, u.radius * 2.2) * z);
+      const on = g.player >= 0 ? Art.showsGround(g, u, selected.has(u)) : 0, bz = clamp(z, 0.75, 1.3);
+      if (on) Art.groundBadge(ctx, p.x - Math.max(22, u.radius * 2.2) * z / 2 - 9 * bz, p.y, on, 0.8 * bz);
       if (g.cfg.stealth && u.team === g.player && g.isHidden(u)) this.hiddenMark(p.x, p.y - 12);
       // little plus signs rise from those who are resting on their own colour
       else if (u.ground > 0 && !u.air && u.hp < u.maxHp && g.time - u.lastHit > PAINT.restAfter && g.player >= 0 && !g.isEnemy(g.player, u.team)) {

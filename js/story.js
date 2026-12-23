@@ -169,12 +169,14 @@ const MISSIONS = [
         onSpring(g, p, now) {
           if (now !== g.player || g.camp.dead) return;
           once(g, 'fight', () => {
-            g.say('bolt', TR('Tre støvdotter kommer! Bli stående på den oransje malingen. Der tåler dere mer enn dem!'));
+            g.say('bolt', TR('Tre støvdotter kommer! Bli stående på den oransje malingen. Det grønne skjoldet betyr at fargen hjelper dere!'));
             spawnGroup(g, 1, ['stovdott', 'stovdott', 'stovdott'], { x: g.camp.x - 90, y: g.camp.y + 60 }, p);
             g.visit = true;
           });
         },
         script(g) {
+          // the first steps on grey paint: say what the red arrow means when it is there to see
+          if (g.units.filter((u) => u.team === g.player && u.def.dmg && !u.def.worker && u.ground < 0).length >= 2) once(g, 'grey', () => g.say('bolt', TR('Nå står dere på grå maling! Den røde pila betyr at dere går saktere og treffer svakere. Blir det for tøft, så gå tilbake til den oransje malingen.')));
           if (!g.visit || g.units.some((u) => u.team === 1 && dist(u.x, u.y, g.springs[0].x, g.springs[0].y) < 420)) { g.visitT = g.time; return; }
           if (g.time - g.visitT > 1.5) once(g, 'rest', () => g.say('stella', TR('Bra! Vent litt på din egen farge til alle er friske. I leiren er bakken grå, og da er det de som er sterkest.')));
         },
@@ -630,7 +632,8 @@ function runMachine(g) {
     if (!g.suck && g.time >= g.suckT) { g.suck = { x: mouth.x, y: mouth.y, r: 250, t0: g.time }; g.sfx('inhale'); }
     if (g.suck && g.time - g.suck.t0 > 3) {
       const s = g.suck; g.suck = null; g.suckT = g.time + 15;
-      for (let i = 0; i < 70; i++) { const a = Math.random() * TAU, d = Math.sqrt(i / 70) * s.r; g.paint.wash(s.x + Math.cos(a) * d, s.y + Math.sin(a) * d, 34); }
+      for (let i = 0; i < 80; i++) { const a = i * 2.39996, d = Math.sqrt(i / 80) * s.r; // (like the seeds of a sunflower, so that no patch is forgotten)
+        g.paint.wash(s.x + Math.cos(a) * d, s.y + Math.sin(a) * d, 34); }
       g.effects.push({ type: 'wave', x: s.x, y: s.y, r: s.r, t: 0, life: 0.6, color: '#c8cbd2', inward: true });
       g.sfx('crash');
     }
