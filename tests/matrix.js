@@ -1,10 +1,11 @@
 // Faction balance: AI vs AI ("middels" both sides) for every pairing, several seeds.
 // Also counts how much of the fighting happens on own, bare, and enemy ground, and how long each side holds the springs.
 // Fails if a people wins more than 65 % or less than 35 % of all its games.
+// (Default: 30 games a pairing, 90 a people. With 6 a pairing, luck alone moved the shares by some 12 points, and the test failed now and then.)
 // Usage: node tests/matrix.js [games per pairing] [difficulty] [map theme]
 const { serve, launch } = require('./serve');
 (async () => {
-  const n = parseInt(process.argv[2] || '6', 10), level = process.argv[3] || 'middels', theme = process.argv[4] || 'eng';
+  const n = parseInt(process.argv[2] || '30', 10), level = process.argv[3] || 'middels', theme = process.argv[4] || 'eng';
   const server = await serve();
   const browser = await launch();
   const page = await browser.newPage();
