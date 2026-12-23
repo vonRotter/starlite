@@ -277,6 +277,19 @@ const Art = (() => {
     ctx.beginPath(); ctx.arc(0, 10 + b, 3, Math.PI * 1.15, Math.PI * 1.85); ctx.lineWidth = 1.6; ctx.strokeStyle = OUTLINE; ctx.stroke();
   };
 
+  // Glim: a small crystal with a pink scarf and three stars around
+  U.glim = (ctx, c, o) => {
+    const b = Math.sin(o.t * 3) * 1.6 - 3;
+    const stars = (front) => { for (let i = 0; i < 3; i++) { const a = o.t * 1.6 + (i / 3) * TAU; if ((Math.sin(a) > 0) === front) star(ctx, Math.cos(a) * 15, b + Math.sin(a) * 5, 3, '#ffe14d', OUTLINE, 1); } };
+    stars(false);
+    poly(ctx, [-4, -12 + b, -7, -20 + b, 0, -14 + b], '#ffffff'); poly(ctx, [4, -12 + b, 7, -20 + b, 0, -14 + b], '#ffffff');
+    poly(ctx, [0, -15 + b, 9, -2 + b, 0, 13 + b, -9, -2 + b], c.light);
+    poly(ctx, [-1, -12 + b, -6, -2 + b, -1, 4 + b], 'rgba(255,255,255,0.65)', null);
+    rrect(ctx, -8, 2 + b, 16, 4, 2, '#ff5fa8', OUTLINE, 1.4); rrect(ctx, -9, 4 + b, 4, 8, 2, '#ff5fa8', OUTLINE, 1.4);
+    eye(ctx, -2, -4 + b, 2.9, 0.5, false); eye(ctx, 4, -4 + b, 2.7, 0.5, false, true);
+    stars(true);
+  };
+
   function drawUnit(ctx, type, col, o) {
     const fn = U[type];
     if (!fn) { circ(ctx, 0, 0, 10, col.main); return; }
@@ -460,6 +473,39 @@ const Art = (() => {
     eye(ctx, -2, -S / 2 + 10, 3.4, Math.cos(o.aim || 0), true); eye(ctx, 6, -S / 2 + 10, 3.2, Math.cos(o.aim || 0), true, true);
   };
 
+  // the parts of the Grey Machine
+  function bolts(ctx, xs, y) { for (const x of xs) circ(ctx, x, y, 2.6, '#c9cdd8', OUTLINE, 1); }
+  B.graakanon = (ctx, c, o, S) => {
+    const h = S / 2;
+    rrect(ctx, -h + 6, 4, S - 12, h - 10, 6, '#6d7183'); bolts(ctx, [-h + 14, 0, h - 14], h - 14);
+    ell(ctx, 0, 2, S * 0.3, S * 0.2, c.main);
+    ctx.save(); ctx.translate(0, -4); ctx.rotate(o.aim || 0);
+    rrect(ctx, 0, -7, S * 0.5, 14, 4, '#8b90a3'); rrect(ctx, S * 0.44, -10, 9, 20, 3, '#5b5f70');
+    ctx.restore();
+    circ(ctx, 0, -6, S * 0.19, c.light);
+    eye(ctx, -5, -7, 4, Math.cos(o.aim || 0) * 0.6, true); eye(ctx, 5, -7, 4, Math.cos(o.aim || 0) * 0.6, true, true);
+  };
+  B.stovsugermunn = (ctx, c, o, S) => {
+    const h = S / 2;
+    poly(ctx, [-h * 0.55, h - 8, h * 0.55, h - 8, h * 0.85, -h * 0.35, -h * 0.85, -h * 0.35], c.main);
+    ell(ctx, 0, -h * 0.35, h * 0.86, h * 0.4, '#8b90a3'); ell(ctx, 0, -h * 0.35, h * 0.68, h * 0.29, '#1b1830');
+    for (let i = 0; i < 3; i++) { const a = -o.t * 3 + (i / 3) * TAU; ctx.beginPath(); ctx.ellipse(0, -h * 0.35, h * 0.46, h * 0.18, 0, a, a + 1.3); ctx.lineWidth = 3; ctx.strokeStyle = '#b9bdc9'; ctx.stroke(); }
+    eye(ctx, -11, h * 0.28, 6, 0, true); eye(ctx, 11, h * 0.28, 6, 0, true, true);
+  };
+  B.graakjerne = (ctx, c, o, S) => {
+    const h = S / 2;
+    for (const x of [-h * 0.6, h * 0.6]) {
+      for (let i = 0; i < 2; i++) { const p = (o.t * 0.4 + i / 2) % 1; circ(ctx, x + p * 8, -h + 2 - p * 24, 5 + p * 8, rgba('#d0d3da', 1 - p), null); }
+      rrect(ctx, x - 7, -h + 4, 14, h * 0.8, 3, '#8b90a3');
+    }
+    for (const x of [-h * 0.76, h * 0.76]) star(ctx, x, 6, h * 0.24, '#8b90a3', OUTLINE, 2, o.t * (x < 0 ? 1 : -1), 10);
+    rrect(ctx, -h * 0.76, -h * 0.5, h * 1.52, h * 1.36, 8, c.main); rrect(ctx, -h * 0.56, -h * 0.68, h * 1.12, h * 0.3, 6, c.dark);
+    bolts(ctx, [-h * 0.62, h * 0.62], -h * 0.36); bolts(ctx, [-h * 0.62, h * 0.62], h * 0.72);
+    eye(ctx, -14, -h * 0.2, 9, 0, true); eye(ctx, 14, -h * 0.2, 9, 0, true, true);
+    circ(ctx, 0, h * 0.3, h * 0.24, '#c9cdd8'); circ(ctx, 0, h * 0.3, h * (0.16 + Math.sin(o.t * 4) * 0.015), '#ff5f86', OUTLINE, 1.6);
+    rrect(ctx, -24, h * 0.62, 48, 9, 2, '#2a2440'); for (let i = -2; i <= 2; i++) rrect(ctx, i * 9 - 3, h * 0.62 + 1.5, 6, 6, 1, '#ffffff', null);
+  };
+
   function drawBuilding(ctx, type, col, o) {
     const S = BUILDINGS[type].size * TILE;
     const fn = B[type];
@@ -563,6 +609,17 @@ const Art = (() => {
     eye(ctx, -20, 0, 12, Math.sin(t) * 0.5); eye(ctx, 20, 0, 12, Math.sin(t) * 0.5);
     circ(ctx, -36, 18, 8, 'rgba(255,120,160,0.5)', null); circ(ctx, 36, 18, 8, 'rgba(255,120,160,0.5)', null);
     ctx.beginPath(); ctx.arc(0, 22, 16, 0.15 * Math.PI, 0.85 * Math.PI); path(ctx, '#ff8fb0', OUTLINE, 3.5);
+  };
+  P.glim = (ctx, t) => {
+    const b = Math.sin(t * 2) * 3;
+    poly(ctx, [-22, -34 + b, -38, -78 + b, 0, -50 + b], '#ffffff', OUTLINE, 3.5); poly(ctx, [22, -34 + b, 38, -78 + b, 0, -50 + b], '#ffffff', OUTLINE, 3.5);
+    poly(ctx, [0, -60 + b, 46, -4 + b, 0, 72 + b, -46, -4 + b], '#9df0ff', OUTLINE, 3.5);
+    poly(ctx, [-4, -48 + b, -34, -4 + b, -8, 8 + b], 'rgba(255,255,255,0.6)', null);
+    poly(ctx, [6, 60 + b, 34, 4 + b, 14, 14 + b], 'rgba(60,170,220,0.3)', null);
+    eye(ctx, -15, -8 + b, 11, 0.2, false); eye(ctx, 15, -8 + b, 11, 0.2, false, true);
+    ctx.beginPath(); ctx.arc(0, 8 + b, 9, 0.25, Math.PI - 0.25); ctx.lineWidth = 3.4; ctx.strokeStyle = OUTLINE; ctx.stroke();
+    rrect(ctx, -38, 24 + b, 76, 15, 7, '#ff5fa8', OUTLINE, 3); rrect(ctx, -38, 32 + b, 15, 36, 6, '#ff5fa8', OUTLINE, 3);
+    for (let i = 0; i < 3; i++) star(ctx, Math.cos(t * 0.8 + i * 2.1) * 66, b - 6 + Math.sin(t * 0.8 + i * 2.1) * 34, 9, '#ffe14d', OUTLINE, 2, t);
   };
   P.forteller = (ctx, t) => {
     // a storybook with a star
