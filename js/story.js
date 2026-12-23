@@ -41,6 +41,15 @@ function spawnWave(g, team, list, from) {
   const target = g.buildings.find((b) => b.team === g.player && b.def.isBase) || g.buildings.find((b) => b.team === g.player);
   return target ? spawnGroup(g, team, list, from, target) : [];
 }
+/** The same group to each of `n` of the wells you hold (in a random order). How many wells that was. */
+function toTheWells(g, list, from, n) {
+  const wells = g.springs.filter((p) => p.owner === 0).sort(() => Math.random() - 0.5).slice(0, n);
+  for (const p of wells) {
+    const us = spawnGroup(g, 1, list, { x: from.x, y: clamp(from.y + (p.y - from.y) * 0.5, 80, g.map.pxH - 80) }, p);
+    g.cmdPaint(us.filter((u) => u.def.painter), p.x, p.y, false, p.r);
+  }
+  return wells.length;
+}
 const T2 = (tx, ty) => ({ x: (tx + 0.5) * TILE, y: (ty + 0.5) * TILE }); // the middle of a tile
 /** Paint a spot that a side owns when the mission starts. */
 function prePaint(g, team, x, y, r) { g.paint.fill(x, y, r, team, g.teams[team].color.main, true); }
@@ -332,7 +341,7 @@ const MISSIONS = [
     faction: 'krystall',
     briefing: [
       { who: 'lumi', text: 'Nå styrer du Krystallvokterne. Krystallhjertet vårt må lade seg opp.' },
-      { who: 'lumi', text: 'Det får kraft fra tre lysbrønner. Jo flere av dem du har malt, desto fortere lader det.' },
+      { who: 'lumi', text: 'Det får kraft fra tre lysbrønner. Jo flere av dem du har malt, desto fortere lader det. Har vi ingen, mister det lys!' },
       { who: 'skodda', text: 'Grrr! Jeg sender støvdottene mine! Og en regnsky, så all den fine malingen deres blir vasket bort!' },
       { who: 'bolt', text: 'Se på det lille kartet hvor regnet er på vei. Mal brønnen på nytt når skyen har gått forbi. Bip bop!' },
     ],
@@ -343,16 +352,19 @@ const MISSIONS = [
     ],
     setup() {
       const w = 50, h = 36;
-      const waves = [ // [when, who, true = to a well (else to the heart)]
-        [45, ['stovdott', 'stovdott', 'stovdott'], false],
-        [80, ['stovdott', 'stovdott', 'graabot'], true],
-        [115, ['stovdott', 'stovdott', 'stovdott', 'stovdott', 'graabot', 'graabot'], false],
-        [150, ['stovdott', 'stovdott', 'graabot', 'taakesky'], true],
-        [185, ['stovdott', 'stovdott', 'stovdott', 'stovdott', 'graabot', 'graabot', 'taakesky'], false],
-        [220, ['stovdott', 'stovdott', 'graabot', 'graabot', 'taakesky', 'taakesky'], true],
-        [255, ['stovdott', 'stovdott', 'stovdott', 'graabot', 'graabot', 'graabot', 'taakesky', 'taakesky'], false],
-        [290, ['stovdott', 'stovdott', 'stovdott', 'graabot', 'graabot', 'graabot', 'taakesky', 'taakesky'], true],
+      // [when, who, wells] wells: 0 = to the heart, else to that many of the wells you hold, one such group to each
+      const waves = [
+        [45, ['stovdott', 'stovdott', 'stovdott'], 0],
+        [80, ['stovdott', 'stovdott', 'graabot'], 1],
+        [115, ['stovdott', 'stovdott', 'stovdott', 'stovdott', 'graabot', 'graabot'], 0],
+        [150, ['stovdott', 'stovdott', 'graabot', 'taakesky'], 2],
+        [185, ['stovdott', 'stovdott', 'stovdott', 'stovdott', 'graabot', 'graabot', 'graabot', 'taakesky'], 0],
+        [220, ['stovdott', 'stovdott', 'graabot', 'graabot', 'taakesky'], 2],
+        [255, ['stovdott', 'stovdott', 'stovdott', 'stovdott', 'graabot', 'graabot', 'graabot', 'graabot', 'taakesky', 'taakesky'], 0],
+        [290, ['stovdott', 'stovdott', 'stovdott', 'graabot', 'graabot', 'graabot', 'taakesky', 'taakesky'], 2],
       ];
+      const storm = ['stovdott', 'stovdott', 'stovdott', 'graabot', 'graabot', 'taakesky']; // the last one: a group to every well, and one to the heart
+      const RATE = [-0.2, 0.14, 0.28, 0.43]; // charge a second, with that many wells
       return {
         map: { w, h, seed: 404, theme: 'strand', bases: [{ tx: 6, ty: 16 }, { tx: w - 6, ty: 16 }], density: 0.07, springs: [{ tx: 21, ty: 7 }, { tx: 25, ty: 18 }, { tx: 21, ty: 29 }] },
         teams: [
@@ -360,8 +372,8 @@ const MISSIONS = [
           { faction: 'graa', color: 'grey', name: 'Gråskoddas hær', noDefeat: true },
         ],
         protect: 'krystallhjerte',
-        objectives: [{ type: 'custom', text: 'Lad opp Krystallhjertet', hint: 'Mal bakken rundt lysbrønnene, og hold dem. Bygg gjerne Lystårn der du har malt. Ikke la Krystallhjertet bli malt over!',
-          progress: (g) => ({ pct: g.charge }), check: (g) => g.charge >= 100, note: (g) => TR('Lysbrønner: {n} av 3', { n: g.springsOf(0) }) }],
+        objectives: [{ type: 'custom', text: 'Lad opp Krystallhjertet', hint: 'Mal bakken rundt lysbrønnene, og hold dem. Uten noen brønn mister hjertet lys. Bygg gjerne Lystårn der du har malt. Ikke la Krystallhjertet bli malt over!',
+          progress: (g) => ({ pct: g.charge }), check: (g) => g.charge >= 100, note: (g) => TR(g.springsOf(0) || !g.charge ? 'Lysbrønner: {n} av 3' : 'Ingen lysbrønner: hjertet mister lys!', { n: g.springsOf(0) }) }],
         onStart(g) {
           g.spawnBuildingNear(0, 'portal', 12, 12);
           g.spawnUnit(0, 'lysvokter', 15 * TILE, 21 * TILE);
@@ -369,18 +381,18 @@ const MISSIONS = [
           g.waveIdx = 0; g.charge = 0; g.nextRain = 105;
         },
         script(g, dt) {
-          g.charge = Math.min(100, g.charge + (0.13 + 0.1 * g.springsOf(0)) * dt);
+          const held = g.springsOf(0);
+          g.charge = clamp(g.charge + RATE[held] * dt, 0, 100);
+          if (!held && g.time > 60) once(g, 'dark', () => g.say('lumi', TR('Ingen lysbrønner er våre nå, og hjertet mister lys! Mal en av dem så fort dere kan.')));
           const from = { x: g.map.pxW - 50, y: g.map.pxH / 2 };
           const last = waves[waves.length - 1], due = g.waveIdx < waves.length ? waves[g.waveIdx][0] : last[0] + 32 * (g.waveIdx - waves.length + 1);
           if (g.time >= due) {
-            const [, list, toWell] = waves[Math.min(g.waveIdx, waves.length - 1 - (g.waveIdx % 2))];
-            const wells = g.springs.filter((p) => p.owner === 0);
-            if (toWell && wells.length) {
-              const p = wells[Math.floor(Math.random() * wells.length)];
-              const us = spawnGroup(g, 1, list, from, p);
-              g.cmdPaint(us.filter((u) => u.def.painter), p.x, p.y, false, p.r);
-              g.msg(TR('Støvdottene går mot en lysbrønn!'), 'alert');
-            } else { spawnWave(g, 1, list, from); g.msg(TR('Støvdottene går mot Krystallhjertet!'), 'alert'); }
+            const late = Math.max(0, g.waveIdx - waves.length + 1);
+            const [, who, toWells] = waves[late ? waves.length - 1 - (late % 2) : g.waveIdx];
+            const list = who.concat(Array(late).fill('graabot')); // whoever is slow meets more and more of them
+            const n = toWells ? toTheWells(g, list, from, toWells) : 0;
+            if (n) g.msg(TR(n > 1 ? 'Støvdottene går mot to lysbrønner!' : 'Støvdottene går mot en lysbrønn!'), 'alert');
+            else { spawnWave(g, 1, list, from); g.msg(TR('Støvdottene går mot Krystallhjertet!'), 'alert'); }
             g.waveIdx++;
           }
           if (g.time >= g.nextRain) {
@@ -389,6 +401,12 @@ const MISSIONS = [
             g.addCloud({ x: 22.5 * TILE, y: down ? -260 : g.map.pxH + 260, r: 125, vx: 0, vy: down ? 34 : -34 });
             once(g, 'rain', () => g.say('bolt', TR('Regnskyen kommer! Den vasker bort malingen, men den drar videre. Mal på nytt bak den.')));
           }
+          if (g.charge >= 75) once(g, 'storm', () => {
+            g.say('skodda', TR('Nå er det NOK lys! Alle sammen: ta brønnene, og ta hjertet!'));
+            toTheWells(g, storm, from, 3);
+            spawnWave(g, 1, storm, from);
+            g.sfx('alert');
+          });
           if (g.charge >= 50) once(g, 'half', () => g.msg(TR('Krystallhjertet er halvveis oppladet!'), 'good'));
           // attackers who have finished go on to the heart
           for (const u of g.units) if (u.team === 1 && u.state === 'idle') { const b = g.buildings.find((x) => x.team === 0 && x.def.isBase); if (b) g.cmdMove([u], b.x, b.y, true); }

@@ -1,6 +1,7 @@
 // Balance check: a stand-in player plays every campaign mission and reports whether it wins and how long it takes.
 // Missions with a base are played by the game's own computer opponent on the player's side ("lett" and "middels"); the
-// two missions without a base (3 and 6) have small scripted players below: a careful one and a careless one.
+// two missions without a base (3 and 6) have small scripted players below: a careful one and a careless one. In
+// mission 4 the careless one ignores the light wells, and has to lose.
 // Usage: node tests/campaign.js [comma separated mission numbers] [runs]
 // Fails if a mission cannot be won by any stand-in, or if the careless one does as well as the careful one.
 const { serve, launch } = require('./serve');
@@ -75,7 +76,7 @@ function bots() {
     const g = new Game(cfg);
     let tick = null;
     if (BOTS[id]) tick = BOTS[id](g, level === 'middels');
-    else g.teams[0].ai = new AI(g, 0, level, { attack: !g.peace && id !== 4, springsAt: 40 });
+    else g.teams[0].ai = new AI(g, 0, level === 'careless' ? 'lett' : level, { attack: !g.peace && id !== 4, springsAt: level === 'careless' ? Infinity : 40 });
     while (!g.over && g.time < limit) { if (tick) tick(1 / 30); g.update(1 / 30); }
     return g;
   };
@@ -108,11 +109,18 @@ function bots() {
     console.table(res);
     all.push(...res);
   }
+  // Mission 4 once more, by somebody who builds and fights but leaves the light wells alone.
+  if (!only || only.includes(4)) {
+    const res = await page.evaluate((runs) => Array.from({ length: runs }, (_, run) => { const g = playMission(4, 'careless'); return { level: 'careless', mission: 4, title: missionById(4).title, run, result: g.result, time: Math.round(g.time), charge: Math.round(g.charge) }; }), runs);
+    console.table(res);
+    all.push(...res);
+    if (res.some((r) => r.result === 'win')) errors.push('mission 4 was won without the light wells');
+  }
   for (const id of new Set(all.map((r) => r.mission))) {
     const rs = all.filter((r) => r.mission === id);
     if (!rs.some((r) => r.result === 'win')) errors.push(`mission ${id} was never won`);
     const wins = (l) => rs.filter((r) => r.level === l && r.result === 'win').length;
-    if (rs.some((r) => r.level === 'careless') && wins('careless') >= wins('careful')) errors.push(`mission ${id}: care does not pay (${wins('careful')} wins against ${wins('careless')})`);
+    if (rs.some((r) => r.level === 'careless') && wins('careless') >= wins('careful') + wins('middels')) errors.push(`mission ${id}: care does not pay (${wins('careful') + wins('middels')} wins against ${wins('careless')})`);
   }
   await browser.close();
   server.close();

@@ -97,7 +97,7 @@ In the order they are played (the number in brackets is the mission's fixed id; 
 3. **Kappmaling** (7): a painting race against Kaptein Stella. Nobody fights; the most paint after five minutes wins, and a shower washes some of it off.
 4. **En vei for Glim** (6): Glim can walk only on colour. Paint a road home, past camps, with rain behind you.
 5. **Krystallgrotta** (3): six Summere and no base. Standing still on your own colour hides you. Light three lights and paint the heart.
-6. **Hold lyset** (4): defend the Krystallhjerte while it charges. Every light well you hold makes it faster; waves and rain take them back.
+6. **Hold lyset** (4): defend the Krystallhjerte while it charges. Every light well you hold makes it faster, and without any it loses light. Waves and rain take them back; from the fourth wave they come for two wells at once, so you choose or split up. At 75 % Gråskodda sends one last storm: a group to every well and one to the heart. (Measured over 30 games each: the game's own *middels* player wins 30, *lett* wins 23, and a player who builds and fights but ignores the wells wins none of 10. Before, all three won every game, and the heart was never touched.)
 7. **Skyslottet** (5): storm the cloud castle, and then the Grey Machine rises: two cannons, a mouth that sucks up all the paint in its ring, and a heart that opens last. In the ending, Gråskodda admits it was lonely and becomes Regnbueskya (the Rainbow Cloud).
 
 The finale opens when all the others are won. Old saves keep every mission they had opened, and a finale already won stays open.

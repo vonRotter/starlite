@@ -53,7 +53,9 @@ const { serve, launch } = require('./serve');
       out.m3 = { quiet: !quiet, seen, grey, asleep: g2.towers.every((t) => t.asleep && t.def.dmg === 0), friends: far - n, won: g2.result }; }
     // 4: every light well makes the heart charge faster, and the rain comes
     { const rate = (n) => { const g = start(4); g.springs.slice(0, n).forEach((p) => color(g, p.x, p.y, 110, 0)); run(g, 1); const a = g.charge; run(g, 10); return +((g.charge - a) / 10).toFixed(3); };
-      const g = start(4); run(g, 107); out.m4 = { rates: [0, 1, 2, 3].map(rate), clouds: g.clouds.length, waves: g.waveIdx }; }
+      const g = start(4); run(g, 107); out.m4 = { rates: [0, 1, 2, 3].map(rate), clouds: g.clouds.length, waves: g.waveIdx };
+      const d = start(4); d.charge = 30; run(d, 10); out.m4.dark = +(30 - d.charge).toFixed(2);
+      const e = start(4); e.springs.forEach((p) => color(e, p.x, p.y, 110, 0)); run(e, 1); const was = e.units.filter((u) => u.team === 1).length; e.charge = 75.5; run(e, 0.2); out.m4.storm = [e.units.filter((u) => u.team === 1).length - was]; run(e, 3); out.m4.storm.push(e.units.filter((u) => u.team === 1).length - was); }
     // 5: the castle is not the end; the heart is closed until the other parts are painted; the mouth takes the paint
     { const g = start(5); g.kill(g.buildings.find((b) => b.type === 'skyslottet'), g.teams[0]); run(g, 0.2); const m = g.machine, core = g.core, hp = core.hp, me = g.spawnUnit(0, 'malersoldat', 300, 300);
       g.damage(core, 100, me); const closed = core.hp === hp; const mouth = m.find((b) => b.type === 'stovsugermunn');
@@ -78,6 +80,8 @@ const { serve, launch } = require('./serve');
   check(r.m3.quiet && r.m3.seen && r.m3.grey, '3: hidden only when still and on your own colour', r.m3);
   check(r.m3.asleep && r.m3.friends === 9 && r.m3.won === 'win', '3: three lights, sleeping towers, nine friends, and a painted heart wins', r.m3);
   check(r.m4.rates.every((v, i, a) => !i || v > a[i - 1] + 0.05) && r.m4.clouds === 1 && r.m4.waves === 2, '4: more wells, more light; and the rain comes', r.m4);
+  check(r.m4.dark > 1.5 && r.m4.dark < 2.5, '4: without a well the heart loses light', r.m4.dark);
+  check(r.m4.storm[0] === 24 && r.m4.storm[1] === 24, '4: near the end a group comes for every well and one for the heart, once', r.m4.storm);
   check(r.m5.parts === 4 && r.m5.closed && r.m5.open && r.m5.helpers > 0 && r.m5.result === 'win', '5: the machine rises, its heart opens last, friends come', r.m5);
   check(r.m5.warned && r.m5.own > 0.9 && r.m5.left < 0.05, '5: the mouth warns, then takes the paint', r.m5);
   check(r.m6.still && r.m6.went > 200 && r.m6.off < 5, '6: Glim walks on colour and nowhere else', r.m6);
