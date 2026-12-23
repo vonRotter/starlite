@@ -64,15 +64,15 @@ const UNITS = {
   },
   malersoldat: {
     faction: 'stjerne', name: 'Malersoldat',
-    desc: 'Skyter malingsklatter. Kan treffe flyvere.', cost: 50, time: 11,
-    hp: 58, speed: 68, radius: 11, sight: 240,
+    desc: 'Skyter malingsklatter. Kan treffe flyvere.', cost: 50, time: 10,
+    hp: 61, speed: 68, radius: 11, sight: 240,
     dmg: 7, cd: 0.66, range: 120, hitsAir: true, attack: 'blob', projSpeed: 380,
   },
   rullebil: {
     faction: 'stjerne', name: 'Rullebil',
     desc: 'Maler over fiendens farge der den ruller. Skyter store malingsballonger.', cost: 150, time: 16,
     hp: 185, speed: 52, radius: 17, sight: 280,
-    dmg: 20, cd: 1.8, range: 190, hitsAir: false, attack: 'blob', splash: 40, projSpeed: 260, painter: 21,
+    dmg: 19, cd: 1.8, range: 190, hitsAir: false, attack: 'blob', splash: 40, projSpeed: 260, painter: 21,
   },
   ballongflyer: {
     faction: 'stjerne', name: 'Ballongflyer', air: true,
@@ -95,13 +95,13 @@ const UNITS = {
   sprettbille: {
     faction: 'summ', name: 'Sprettbille',
     desc: 'Billig og superrask. Kjemper på nært hold.', cost: 30, time: 5,
-    hp: 40, speed: 100, radius: 9, sight: 220,
+    hp: 39, speed: 100, radius: 9, sight: 220,
     dmg: 5, cd: 0.5, range: 8, hitsAir: false, attack: 'melee',
   },
   spyttsnegl: {
     faction: 'summ', name: 'Spyttsnegl',
     desc: 'Slimsporet maler over fiendens farge. Kan treffe flyvere.', cost: 90, time: 11,
-    hp: 80, speed: 58, radius: 13, sight: 250,
+    hp: 76, speed: 58, radius: 13, sight: 250,
     dmg: 9, cd: 0.8, range: 140, hitsAir: true, attack: 'blob', projSpeed: 330, painter: 11,
   },
   vingesumm: {
@@ -124,21 +124,21 @@ const UNITS = {
   },
   lysvokter: {
     faction: 'krystall', name: 'Lysvokter',
-    desc: 'Sterk kriger med lyssverd. Kjemper på nært hold.', cost: 90, time: 13,
-    hp: 80, shield: 55, speed: 72, radius: 12, sight: 230,
+    desc: 'Sterk kriger med lyssverd. Kjemper på nært hold.', cost: 90, time: 17,
+    hp: 80, shield: 50, speed: 72, radius: 12, sight: 230,
     dmg: 15, cd: 1.0, range: 8, hitsAir: false, attack: 'melee',
   },
   glimtskytter: {
     faction: 'krystall', name: 'Glimtskytter',
-    desc: 'Skyter langt. Kan treffe flyvere.', cost: 115, time: 14,
-    hp: 80, shield: 60, speed: 70, radius: 14, sight: 270,
+    desc: 'Skyter langt. Kan treffe flyvere.', cost: 115, time: 18,
+    hp: 80, shield: 56, speed: 70, radius: 14, sight: 270,
     dmg: 12, cd: 1.1, range: 170, hitsAir: true, attack: 'blob', projSpeed: 420,
   },
   stjerneseiler: {
     faction: 'krystall', name: 'Stjerneseiler', air: true,
     desc: 'Stort lysskip. Maler over fiendens farge der det flyr.', cost: 200, time: 20,
     hp: 120, shield: 100, speed: 62, radius: 18, sight: 260,
-    dmg: 5, cd: 0.33, range: 140, hitsAir: true, attack: 'beam', painter: 14,
+    dmg: 5.8, cd: 0.33, range: 140, hitsAir: true, attack: 'beam', painter: 14,
   },
   lyskjempe: {
     faction: 'krystall', name: 'Lyskjempe', heavy: true, requires: 'lysakademi',
@@ -161,7 +161,7 @@ const UNITS = {
   stovdott: {
     faction: 'graa', name: 'Støvdott',
     desc: 'Liten, lodden og grinete.', cost: 35, time: 6,
-    hp: 56, speed: 90, radius: 10, sight: 220,
+    hp: 58, speed: 90, radius: 10, sight: 220,
     dmg: 7, cd: 0.6, range: 8, hitsAir: false, attack: 'melee',
   },
   graabot: {
@@ -179,8 +179,8 @@ const UNITS = {
   tordensky: {
     faction: 'graa', name: 'Tordensky', air: true, heavy: true, requires: 'taakelab',
     desc: 'Svær, sint tordensky som slipper store grå bomber.', cost: 300, time: 28,
-    hp: 330, speed: 48, radius: 22, sight: 260,
-    dmg: 22, cd: 1.6, range: 120, hitsAir: false, attack: 'blob', splash: 38, projSpeed: 260,
+    hp: 385, speed: 48, radius: 22, sight: 260,
+    dmg: 26, cd: 1.6, range: 120, hitsAir: false, attack: 'blob', splash: 38, projSpeed: 260,
   },
 };
 

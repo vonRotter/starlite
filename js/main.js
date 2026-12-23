@@ -285,7 +285,7 @@ const App = {
   startMission(i) {
     const m = MISSIONS[i];
     const cfg = m.setup();
-    if (this.help) { cfg.help = true; for (const t of cfg.teams) if (t.isPlayer && t.start) t.crystals = (t.crystals || 0) + 150; }
+    if (this.help) { if (cfg.onHelp) cfg.onHelp(cfg); cfg.help = true; for (const t of cfg.teams) if (t.isPlayer && t.start) t.crystals = (t.crystals || 0) + 150; }
     this.startGame(cfg, { type: 'campaign', index: i }, true);
     const lines = (i === 0 && !safeStorageGet('starlite.prologueSeen', false)) ? PROLOGUE.concat(m.briefing) : m.briefing;
     safeStorageSet('starlite.prologueSeen', true);

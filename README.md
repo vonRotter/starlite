@@ -38,6 +38,7 @@ There are two control styles. Switch between them with **Styring** in the main m
 | Queue orders | Hold `Shift` while giving orders. The planned route is drawn as a line. |
 | Control groups | `Ctrl`+`1`–`9` saves the selection, `Shift`+number adds to a group, the number selects it, and pressing it twice jumps the camera to it. |
 | Buttons | Every command button shows its letter hotkey, for example `B` for a base. |
+| Paint here | `M`, then left click: the selected units colour a circle. Only painters can paint over the enemy's colour. |
 | Rally point | Right click with a production building selected. |
 
 **Simple controls** (for young children): left click on the ground moves and fights on the way, right click is a plain move, **Løp hit** walks without fighting, and `1`–`9` press the command buttons.
@@ -47,10 +48,26 @@ There are two control styles. Switch between them with **Styring** in the main m
 **Building and expanding:**
 
 - Select a worker, press a building button, and click where it should stand. A see-through foundation appears, and the worker walks there and starts the construction. If the worker is lost, another one is sent.
-- Ordinary buildings must stand near your own buildings. A new **base** may also stand next to any crystal field on the map. That is how you expand your territory. While you place a base, free expansion spots glow yellow. Skirmish maps have several expansion fields, and the computer expands too.
+- Buildings must stand on your own colour, and ordinary ones near your own buildings. A new **base** may also stand next to any crystal field on the map. That is how you expand your territory. While you place a base, free expansion spots glow yellow. Skirmish maps have several expansion fields, and the computer expands too.
 - Each people has a **tech building** (Fargelab, Kongekammer, Lysakademi, Tåkelab). It unlocks a big heavy unit and researches two upgrades in three levels each: more damage (+12 % per level) and more armour (−8 % damage taken per level).
-- There is one resource (crystals) and a limit of 60 units. There is no supply to manage.
-- **Paint matters.** Every hit, and every footstep, leaves paint in your team's colour. Your units walk 30 % faster on your own paint and a little slower on enemy paint. The top bar shows how much of the map each team has painted.
+- There is one resource (crystals) and a limit of 60 units (the first painter always fits). There is no supply to manage.
+- A builder that cannot reach a place gives up, and the crystals come back.
+
+**Paint decides fights.** Every hit and every footstep leaves paint in your team's colour, and the ground under a unit counts:
+
+| Ground | What it does for a unit on foot |
+| --- | --- |
+| Your own colour (glossy) | 30 % faster, takes 25 % less, and gets 4 health a second once nobody has hit it for 3 seconds |
+| Bare | nothing |
+| The enemy's colour (striped) | 20 % slower and hits 20 % weaker; shields do not charge |
+
+- A **green shield** over a unit means that the colour helps it, and a **red arrow** that the colour is against it. They show in a fight, on picked units, and when the ground has just changed. Flyers get nothing from the ground.
+- Ordinary soldiers colour only bare ground. **Painters** (Rullebil, Spyttsnegl, Stjerneseiler, Tåkesky) paint over the enemy's colour, so they go first.
+- A **colour spring** belongs to whoever has painted the ground round it, and gives crystals.
+- A building slowly paints its own ground, but not while it is under fire. **Rain** washes paint away where it passes.
+- Each people has its own tie to paint: the Summerne heal everywhere (best at home, also in a fight), the Krystallvokterne's shields charge everywhere except on the enemy's colour, and the Stjernevennene's Rullebil makes the widest roads.
+
+The computer plays by the same rules and knows them, better at the harder levels (see the top of `js/ai.js`).
 
 ## The four peoples
 
@@ -73,15 +90,23 @@ The first three factions are playable in free play (*Fri lek*). Gråskodda can b
 
 A grumpy grey cloud, Gråskodda, drifts over the colourful planet Glimra and drains the colour from everything, which makes everyone sour and grumpy. Kaptein Stella and her robot Bolt set out to paint the world colourful again. Painting a grey base turns its owners happy and colourful, and they become friends.
 
-1. **Landingen**: a tutorial with step-by-step goals. Build a Kaserne, train soldiers, and paint over a small dust-bunny camp.
-2. **Summing i skogen**: free the grey, grumpy Summerne and meet Dronning Summa.
-3. **Krystallgrotta**: play as Summerne and free Vokter Lumi's Krystallvokterne.
-4. **Hold lyset**: play as Krystallvokterne and defend the Krystallhjerte for four minutes against waves from Gråskodda.
-5. **Skyslottet**: the Stjernevennene and an allied Summerne army storm the cloud castle. In the ending, Gråskodda admits it was lonely and becomes Regnbueskya (the Rainbow Cloud).
+In the order they are played (the number in brackets is the mission's fixed id; the island and saved games use it):
+
+1. **Landingen** (1): build, train, and paint a colour spring. The first fight comes to the spring, on your own colour; the next is on grey ground. Bolt explains the green shield and the red arrow when they first appear.
+2. **Summing i skogen** (2): two grey springs keep a bubble round the hive. Only painters can break it.
+3. **Kappmaling** (7): a painting race against Kaptein Stella. Nobody fights; the most paint after five minutes wins, and a shower washes some of it off.
+4. **En vei for Glim** (6): Glim can walk only on colour. Paint a road home, past camps, with rain behind you.
+5. **Krystallgrotta** (3): six Summere and no base. Standing still on your own colour hides you. Light three lights and paint the heart.
+6. **Hold lyset** (4): defend the Krystallhjerte while it charges. Every light well you hold makes it faster; waves and rain take them back.
+7. **Skyslottet** (5): storm the cloud castle, and then the Grey Machine rises: two cannons, a mouth that sucks up all the paint in its ring, and a heart that opens last. In the ending, Gråskodda admits it was lonely and becomes Regnbueskya (the Rainbow Cloud).
+
+The finale opens when all the others are won. Old saves keep every mission they had opened, and a finale already won stays open.
+
+**Extra help** (*Ekstra hjelp i oppdragene*) is a switch on the campaign screen and on the screen after a loss. It is off until the player turns it on: the player's units take 30 % less, and there are 150 more crystals from the start. In the painting race, Stella builds less.
 
 Dialogue can be read aloud with the browser's speech synthesis (**Les høyt**). This works best when the system has a Norwegian voice installed. Campaign progress is saved in the browser.
 
-Opened from Couch Party Island, the missions you win are also told to the island, once each (`js/island.js` writes `p.<id>.island.from.starlite`: `m1` to `m5` with the time of the first win), so the island can show them. Missions won earlier are filled in from the saved progress.
+Opened from Couch Party Island, the missions you win are also told to the island, once each (`js/island.js` writes `p.<id>.island.from.starlite`: `m1` to `m7`, one for each mission id, with the time of the first win; the island's reward needs `m1` to `m5`, which are the same missions as always), so the island can show them. Missions won earlier are filled in from the saved progress.
 
 Free play has five maps (Blomsterenga, Summeskogen, Krystallgrotta, Skyøya, and Solstranda), five difficulty levels from *Fredelig* (the computer never attacks) to *Vanskelig*, team colours, and an optional AI helper on your side.
 
@@ -98,6 +123,7 @@ js/paint.js       the paint layer and coverage tracking
 js/game.js        simulation: units, combat, gathering, objectives
 js/ai.js          computer opponent
 js/models3d.js    glossy 3D models (three.js)
+js/scenery3d.js   the land in 3D: ground, wet paint, water, island edge, trees, light for each region
 js/render3d.js    three.js renderer, overlay and 3D icons
 js/art.js         2D cartoon art (portraits, 2D fallback)
 js/render.js      2D renderer (fallback, ground texture, minimap)
@@ -115,9 +141,12 @@ All graphics and sounds are generated in code, so the game has no image or audio
 
 ### Graphics
 
-- The ground is one colour with soft patches in many sizes (it used to be a checkerboard of tiles), and the floating island hangs in a starry sky. Units are drawn 1.6 times their collision size so they are easy to see. At most three messages show at once; a goal's tip shows only in the goals box.
-- `js/models3d.js` builds every unit, building, and crystal from three.js primitives. The models use glossy materials, dark back-face "hull" outlines for the cartoon edge, and googly eyes. Units bob, hop, flap, and swing their weapons. Buildings rise from the ground while under construction. Grey (gloomy) teams get angry eyebrows.
-- `js/render3d.js` mirrors the simulation into a three.js scene every frame. The camera is a fixed orthographic camera tilted 40°, so screen x maps straight to world x, which keeps clicking simple. The scene has soft sun shadows, a floating-island map, instanced trees, rocks, clouds, and water, and the paint layer is a glossy texture on the ground. Health bars and popup text are drawn on a 2D overlay. Button and menu icons are rendered from the same 3D models.
+- The island hangs in the sky with an edge of soil and rock. `js/scenery3d.js` draws the ground with one shader: gentle hills (only light and shade, so picking and paths stay exact), thick wet paint with bright edges, stripes on the enemy's paint, and water with depth and foam. Each region has its own palette, light, and plants, which sway in the wind and are instanced.
+- **Figures stand clear of paint in their own colour**: a dark outline, a thin white edge outside it, a dark foot, and paint a shade deeper than the figures. The white edge is drawn right after the ground and leaves no depth, so it never shows on top of another figure.
+- Units are drawn 1.6 times their collision size so they are easy to see. At most three messages show at once; a goal's tip shows only in the goals box.
+- **Detail steps down by itself** (`watchSpeed`): when frames take longer than 30 ms for a while, smaller shadows first, then no shadows, small plants, or fine paint. The screen shake is off for people who prefer reduced motion.
+- `js/models3d.js` builds every unit, building, and crystal from three.js primitives. The models use glossy materials, dark back-face "hull" outlines for the cartoon edge, and googly eyes. The parts of a model that never move on their own are joined into one mesh, so a figure costs a few draw calls. Units bob, hop, flap, and swing their weapons. Buildings rise from the ground while under construction. Grey (gloomy) teams get angry eyebrows.
+- `js/render3d.js` mirrors the simulation into a three.js scene every frame. The camera is a fixed orthographic camera tilted 40°, so screen x maps straight to world x, which keeps clicking simple. Health bars, the paint badges, and popup text are drawn on a 2D overlay. Button and menu icons are rendered from the same 3D models.
 - three.js r170 is bundled in `vendor/three` (MIT licence, see `vendor/three/LICENSE`), so the game needs no CDN.
 - The simulation (`game.js`, `ai.js`, `map.js`) does not depend on the renderer. `js/render.js` and `js/art.js` hold the original 2D renderer, which is used as the fallback and to draw the ground texture, minimap, and character portraits.
 
@@ -130,8 +159,41 @@ npm install           # installs Playwright (or use a global install)
 node tests/smoke.js   # loads the game, plays the tutorial, exercises the UI, checks for errors (in Norwegian)
 node tests/lang.js    # every screen in English: fails on any Norwegian left; Couch's language and the language button
 node tests/island.js  # what Couch Party Island hears: missions won, written once
-node tests/campaign.js  # an AI plays each campaign mission; reports win or loss
-node tests/matrix.js    # AI vs AI for every faction pairing (balance check)
+node tests/voice.js   # read-aloud speaks only with a voice for the language
+node tests/paint.js   # every paint rule, painters, springs, rain, and the same army on three grounds
+node tests/missions.js  # each mission's own rule, old saves, extra help, and the detail levels
+node tests/campaign.js 1,2 5  # stand-in players play missions 1 and 2 five times each (default: all, three times)
+node tests/matrix.js 20 middels eng  # AI vs AI for every pairing: games, level, map (fails above 65 % or below 35 %)
 ```
 
 `node tests/smoke.js <dir>` also saves screenshots to `<dir>`.
+
+## Balance
+
+Measured with the tests above, before and after paint began to decide fights.
+
+**The same army on three grounds** (16 fights each; wins for the army on that ground):
+
+| Army | Before: own / bare / enemy's | After: own / bare / enemy's |
+| --- | --- | --- |
+| Stjernevennene | 31 / 44 / 94 % | 100 / 56 / 0 % |
+| Summerne | 25 / 19 / 50 % | 100 / 56 / 0 % |
+| Krystallvokterne | 31 / 63 / 44 % | 100 / 63 / 0 % |
+| Gråskodda | 63 / 38 / 44 % | 100 / 56 / 0 % |
+
+**The peoples against each other** (AI against AI, *middels*, Blomsterenga; before 10 and after 20 games a pairing):
+
+| | Before | After |
+| --- | --- | --- |
+@MATRIX@
+**The missions** (wins of the stand-in players; *weak* and *average* are the AI at *lett* and *middels*):
+
+@CAMPAIGN@
+**Frame time**, the same scene (56 units, 20 buildings) in software WebGL on the test machine, so only the comparison means anything:
+
+| | Median frame | Draw calls | Triangles |
+| --- | --- | --- | --- |
+| Before | 457 ms | 1810 | 1,236,936 |
+| After, full detail | 437 ms | 542 | 745,892 |
+| After, middle | 416 ms | 542 | 745,534 |
+| After, low | 284 ms | 506 | 656,024 |

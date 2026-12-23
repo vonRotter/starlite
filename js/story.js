@@ -589,10 +589,12 @@ const MISSIONS = [
         peace: true,
         map: { w, h, seed: 707, theme: 'eng', bases: starts, density: 0.07, springs: [{ tx: 12, ty: 10 }, { tx: 24, ty: 18 }, { tx: 36, ty: 26 }] },
         teams: [
-          { faction: 'summ', color: 'pink', isPlayer: true, start: starts[0], crystals: 250, workers: 5 },
-          { faction: 'stjerne', color: 'orange', name: 'Kaptein Stella', start: starts[1], ai: 'lett', crystals: 300, workers: 6 },
+          { faction: 'summ', color: 'pink', isPlayer: true, start: starts[0], crystals: 400, workers: 5 },
+          { faction: 'stjerne', color: 'orange', name: 'Kaptein Stella', start: starts[1], ai: 'lett', crystals: 200, workers: 5 },
         ],
         aiOpts: { 1: { attack: false, maxBases: 1, research: false, plan: [['kaserne', 1], ['verksted', 1], ['kaserne', 2], ['verksted', 3]] } },
+        // nobody fights here, so extra help means that Stella builds less
+        onHelp(cfg) { cfg.aiOpts[1].plan = [['kaserne', 1], ['verksted', 1]]; },
         objectives: [{ type: 'custom', text: 'Mal mer enn Stella før klokka ringer', hint: 'Bygg et Klekkeri. Velg sprettbillene og trykk «Mal her» (M) der bakken er bar. Med Shift kan du gi dem flere steder på rad.',
           progress: (g) => ({ left: Math.max(0, T - g.time) }), check: (g) => g.time >= T && cov(g, 0) > cov(g, 1),
           note: (g) => `<span><i style="background:${g.teams[0].color.main}"></i>${TR('Du')} ${cov(g, 0).toFixed(0)} %</span><span><i style="background:${g.teams[1].color.main}"></i>Stella ${cov(g, 1).toFixed(0)} %</span>` }],
