@@ -63,6 +63,19 @@ const { serve, launch } = require('./serve');
     const p = g3.springs[0]; o.spring = [p.owner]; const u = [g3.spawnUnit(0, 'rullebil', 500, 420), g3.spawnUnit(0, 'malersoldat', 500, 450)];
     g3.cmdAttack(u, p); run(g3, 40); o.spring.push(p.owner); const c0 = g3.teams[0].crystals; run(g3, 10); o.springPays = Math.round(g3.teams[0].crystals - c0);
     g3.paint.fill(p.x, p.y, 100, 1, '#00f', true); run(g3, 1); o.spring.push(p.owner);
+    // the first painter always fits, also when the army is full of soldiers
+    const g6 = field('stjerne'), ws = g6.spawnBuildingNear(0, 'verksted', 10, 8); while (g6.unitCount(0) < UNIT_CAP) g6.spawnUnit(0, 'malersoldat', 600, 300 + g6.unitCount(0)); g6.teams[0].crystals = 5000;
+    o.full = [g6.cmdTrain(ws, 'ballongflyer'), g6.cmdTrain(ws, 'rullebil'), g6.cmdTrain(ws, 'rullebil')];
+    // a builder starts from round the corner; a place nobody can reach is given up, and paid back
+    const plan = (tx, ty, walls) => {
+      const g = field('stjerne'), x = tx * TILE + 16, y = ty * TILE + 16, w = g.spawnUnit(0, 'byggebot', x, y); cover(g, 0); g.spawnBuildingNear(0, 'stjernestasjon', 14, 14); g.teams[0].crystals = 1000;
+      const err = g.cmdBuild(0, 'kaserne', 10, 10, w), b = g.buildings.find((e) => e.type === 'kaserne'); if (err) return err;
+      for (const [i, j] of walls) g.map.occupy(i, j, 1, 1, 1);
+      w.x = x; w.y = y; w.path = null; const paid = g.teams[0].crystals; run(g, 7);
+      return [b.started, b.dead, Math.round((g.teams[0].crystals - paid) / b.def.cost)].join();
+    };
+    o.corner = plan(9, 9, [[10, 9], [9, 10]]);
+    o.nowhere = plan(5, 5, [[4, 4], [5, 4], [6, 4], [4, 5], [6, 5], [4, 6], [5, 6], [6, 6]]);
     // rain washes
     const g4 = field(); cover(g4, 0); const c1 = g4.paint.counts[0]; g4.addCloud({ x: -100, y: 400, r: 120, vx: 60, vy: 0 }); run(g4, 20); o.rain = [+g4.paint.share(600, 400, 80, 1).own.toFixed(2), +(g4.paint.counts[0] / c1).toFixed(2)];
     // canvas and grid agree: count painted pixels at cell centres
@@ -85,6 +98,9 @@ const { serve, launch } = require('./serve');
   check(r.puddle.join() === '1,1,-1', 'a painter that stops stands in its own colour', r.puddle.join(' / '));
   check(r.job.soldierBare.share > 0.7 && r.job.soldierFoe.share < 0.1 && r.job.rollerFoe.share > 0.8, '"Paint here" colours the circle', JSON.stringify(r.job));
   check(r.spring[0] === -1 && r.spring[1] === 0 && r.spring[2] === 1 && r.springPays >= 10, 'a spring follows the paint and pays', JSON.stringify([r.spring, r.springPays]));
+  check(!!r.full[0] && r.full[1] === null && !!r.full[2], 'with 60 soldiers and no painter, one painter still fits', JSON.stringify(r.full));
+  check(r.corner === 'true,false,0', 'a builder starts from round the corner of the place', r.corner);
+  check(r.nowhere === 'false,true,1', 'a place nobody can reach is given up and paid back', r.nowhere);
   check(r.rain[0] < 0.5 && r.rain[1] > 0.6, 'rain washes the paint away where it passes, and only there', r.rain.join(' / '));
   check(r.agree > 0.9, 'what you see is what counts (canvas and grid agree)', r.agree);
 

@@ -173,6 +173,7 @@ const EN = {
   'Ledig bygger': 'Idle builder',
   'Finn en bygger som ikke gjør noe (F1)': 'Find a builder who is doing nothing (F1)',
   // ---- game messages and errors
+  'Byggeren kommer ikke fram dit. Du får krystallene tilbake.': 'The builder cannot get there. You get your crystals back.',
   'Bygningen er ikke ferdig ennå.': 'The building is not finished yet.',
   'Kan ikke lage det her.': 'Cannot make that here.',
   'Køen er full.': 'The queue is full.',

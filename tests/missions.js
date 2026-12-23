@@ -85,6 +85,13 @@ const { serve, launch } = require('./serve');
   check(r.m7.calm && r.m7.even === 'lose' && r.m7.ahead === 'win', '7: no fighting, and the most paint wins', r.m7);
   check(r.help[0] === 100 && r.help[1] === 70, 'extra help softens hits, only when chosen', r.help);
 
+  const again = await page.evaluate(() => {
+    const had = App.help, out = []; App.startMission(0); App.dialogEnd(); App.showResult(false); const b = document.getElementById('r-help'); out.push(!!b, App.help, !!App.game.cfg.help);
+    b.click(); out.push(App.help); document.getElementById('r-again').click(); out.push(!!App.game.cfg.help);
+    App.showResult(true); out.push(!!document.getElementById('r-help')); App.help = had; safeStorageSet('starlite.help', had); return out;
+  });
+  check(again.join() === 'true,false,false,true,true,false', 'after a loss the player can switch extra help on and try again with it', again);
+
   // --- the picture steps down when the machine is slow, and never on a fast one
   const q = await page.evaluate(() => {
     const R = App.renderer, out = [];

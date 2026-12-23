@@ -438,7 +438,7 @@ const MISSIONS = [
         objectives: [
           { type: 'custom', text: 'Mal Skyslottet fargerikt', hint: 'Ta kildene, bygg en Kaserne til, og lag mange soldater før dere angriper. Mal veien foran dere, og angrip sammen med Summerne.', check: (g) => !castle(g), progress: () => null },
           { type: 'custom', text: 'Mal alle delene av Gråmaskinen', hint: 'Mal kanonene og sugemunnen først, så åpner Gråhjertet seg. Når ringen lyser, suger munnen opp all maling inni den!',
-            check: (g) => !!g.machine && !parts(g).length, progress: (g) => ({ have: 4 - parts(g).length, need: 4 }) },
+            check: (g) => !!g.machine && !parts(g).length, progress: (g) => (g.machine ? { have: 4 - parts(g).length, need: 4 } : null) },
         ],
         onStart(g) {
           g.spawnBuildingNear(2, 'graataarn', cx - 8, cy - 6);

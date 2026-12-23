@@ -200,10 +200,7 @@ const App = {
       Sound.play('click');
       this.startMission(parseInt(b.dataset.m, 10));
     }));
-    const help = () => { document.getElementById('c-help').textContent = TR('Ekstra hjelp i oppdragene: {v}', { v: onOff(this.help) }); };
-    help();
-    document.getElementById('c-help').title = TR('Enhetene dine tåler mer, og du får flere krystaller fra starten.');
-    this.on('c-help', () => { this.help = !this.help; safeStorageSet('starlite.help', this.help); help(); });
+    this.helpButton('c-help');
     this.on('c-back', () => this.showMenu());
     this.on('c-prologue', () => { this.hideScreens(); this.dialog(PROLOGUE, () => this.showCampaign()); });
   },
@@ -403,6 +400,14 @@ const App = {
     }, 1800);
   },
 
+  /** The switch for extra help: the player's own choice, never suggested by the computer turning it on. */
+  helpButton(id) {
+    const b = document.getElementById(id), show = () => { b.textContent = TR('Ekstra hjelp i oppdragene: {v}', { v: onOff(this.help) }); };
+    show();
+    b.title = TR('Enhetene dine tåler mer, og du får flere krystaller fra starten.');
+    this.on(id, () => { this.help = !this.help; safeStorageSet('starlite.help', this.help); show(); });
+  },
+
   showResult(win) {
     const g = this.game, P = g.teams[g.player];
     const isCampaign = this.meta.type === 'campaign';
@@ -428,7 +433,9 @@ const App = {
         ${hasNext ? `<button class="btn big pink" id="r-next">${TR('Neste oppdrag')}</button>` : ''}
         ${!win || !isCampaign ? `<button class="btn big" id="r-again">${TR(win ? 'Spill igjen' : 'Prøv igjen')}</button>` : ''}
         <button class="btn white" id="r-menu">${TR('Til menyen')}</button>
+        ${!win && isCampaign ? '<button class="btn white" id="r-help"></button>' : ''}
       </div>`);
+    if (!win && isCampaign) this.helpButton('r-help');
     this.on('r-next', () => this.startMission(MISSIONS.indexOf(missionById(nextId))));
     this.on('r-again', () => this.restart());
     this.on('r-menu', () => this.quitToMenu());

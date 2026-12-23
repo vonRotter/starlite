@@ -484,7 +484,9 @@ class Game {
     const need = this.missingReq(b.team, d);
     if (need) return TR('Du må bygge {b} først.', { b: need });
     if (t.crystals < d.cost) return TR('Ikke nok krystaller!');
-    if (this.unitCount(b.team) >= UNIT_CAP) return TR('Du har for mange enheter!');
+    // (the first painter always fits: without one, nobody could ever paint over the enemy's colour)
+    const first = d.painter && !this.units.some((u) => u.team === b.team && !u.dead && u.def.painter) && !this.buildings.some((x) => x.team === b.team && !x.dead && x.queue.some((q) => UNITS[q] && UNITS[q].painter));
+    if (this.unitCount(b.team) >= UNIT_CAP && !first) return TR('Du har for mange enheter!');
     t.crystals -= d.cost;
     b.queue.push(type);
     return null;
@@ -584,14 +586,17 @@ class Game {
   }
 
   sendBuilder(w, b) {
-    w.state = 'build'; w.site = b; w.path = null; w.target = null; w.orders = []; w.res = null;
+    w.state = 'build'; w.waitT = 0; w.site = b; w.path = null; w.target = null; w.orders = []; w.res = null;
     b.builder = w;
   }
 
   doBuild(u, dt) {
     const b = u.site;
     if (!b || b.dead || b.started) { u.site = null; if (u.carry > 0) { u.state = 'return'; u.path = null; } else this.gatherNearest(u); return; }
-    if (this.edgeDist(u, b) <= 16) {
+    // Standing as close as one can get counts too: a builder reaches round a corner.
+    const far = this.edgeDist(u, b);
+    if (far <= 16 || (far <= 48 && u.waitT > 0.6)) {
+      u.waitT = 0;
       b.started = true;
       this.burst(b.x, b.y, this.teams[b.team].color.light, 14);
       u.site = null;
@@ -601,6 +606,14 @@ class Game {
     }
     if (!u.path) this.setPath(u, { rect: b.rect });
     if (this.followPath(u, dt) && this.edgeDist(u, b) > 16) u.path = null;
+    // No way there at all? Then the plan is dropped and the crystals come back.
+    u.waitT = u.moving ? 0 : (u.waitT || 0) + dt;
+    if (u.waitT > 4) {
+      u.waitT = 0; b.dead = true;
+      this.map.occupy(b.tx, b.ty, b.size, b.size, -1);
+      this.teams[b.team].crystals += b.def.cost;
+      if (b.team === this.player) this.msg(TR('Byggeren kommer ikke fram dit. Du får krystallene tilbake.'), 'alert');
+    }
   }
 
   setRally(b, x, y, res) {
