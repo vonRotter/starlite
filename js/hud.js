@@ -87,6 +87,13 @@ class HUD {
         if (o.hint) parts.push(`<div class="hint">${o.hint}</div>`);
       }
     }
+    const stars = starsOf(g);
+    if (stars) {
+      parts.push(`<div class="goals"><span class="goals-h">${TR(g.cfg.help ? 'Stjernemål (telles ikke med ekstra hjelp)' : 'Stjernemål')}</span>${stars.map((s) => {
+        const lost = g.cfg.help || s.lost(g);
+        return `<div class="goal ${lost ? 'lost' : ''}">${starSVG(!lost && s.ok(g))}<span>${s.text}</span><b>${lost ? '' : s.now(g)}</b></div>`;
+      }).join('')}</div>`);
+    }
     const html = parts.join('');
     if (html !== this._objHtml) { this.el.objectives.innerHTML = html; this._objHtml = html; }
   }

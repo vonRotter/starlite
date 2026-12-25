@@ -70,12 +70,31 @@ function bots() {
       }
     };
   };
+  // Mission 3 the patient way: one snail at a time, everybody else stays hidden, and it stands still when a guard is near.
+  const ghost = (g) => {
+    let t = 0;
+    return (dt) => {
+      t -= dt; if (t > 0) return; t = 0.1;
+      const snails = units(g, 'spyttsnegl'), d = (a, b) => dist(a.x, a.y, b.x, b.y);
+      if (!snails.length) return;
+      const goals = g.springs.filter((p) => p.owner !== 0);
+      let best = null;
+      for (const p of goals.length ? goals : [{ x: g.heart.x, y: g.heart.y, r: 150 }]) for (const u of snails) { const k = d(u, p) - (u === g.sneaker ? 60 : 0); if (!best || k < best.k) best = { k, u, p }; }
+      const u = g.sneaker = best.u;
+      for (const o of snails) if (o !== u && o.state !== 'idle') g.cmdStop([o]);
+      const near = g.units.some((x) => x.team === 1 && d(u, x) < g.sightOf(x) + g.PATIENCE);
+      if (near) { if (u.state !== 'idle') g.cmdStop([u]); }
+      else if (u.state === 'idle') g.cmdPaint([u], best.p.x, best.p.y, false, best.p.r);
+    };
+  };
   window.BOTS = { 3: sneak, 6: road };
   window.playMission = (id, level, limit = 1500) => {
     const cfg = missionById(id).setup();
+    cfg.mission = id;
     const g = new Game(cfg);
     let tick = null;
-    if (BOTS[id]) tick = BOTS[id](g, level === 'middels');
+    if (level === 'patient') { g.PATIENCE = 45; tick = ghost(g); }
+    else if (BOTS[id]) tick = BOTS[id](g, level === 'middels');
     else g.teams[0].ai = new AI(g, 0, level === 'careless' ? 'lett' : level, { attack: !g.peace && id !== 4, springsAt: level === 'careless' ? Infinity : 40 });
     while (!g.over && g.time < limit) { if (tick) tick(1 / 30); g.update(1 / 30); }
     return g;
@@ -101,7 +120,7 @@ function bots() {
         for (let run = 0; run < runs; run++) {
           const g = playMission(id, level);
           out.push({ level: BOTS[id] ? (level === 'middels' ? 'careful' : 'careless') : level, mission: id, title: missionById(id).title, run, result: g.result, time: Math.round(g.time), lost: g.teams[0].lost, killed: g.teams[0].killed,
-            paint: Math.round(g.paint.coverage(0) * 100), goals: g.objectives.filter((o) => o.done).length + '/' + g.objectives.length });
+            paint: Math.round(g.paint.coverage(0) * 100), goals: g.objectives.filter((o) => o.done).length + '/' + g.objectives.length, stars: g.starsWon ? (g.result === 'win' ? 1 : 0) + g.starsWon.map(Number).join('') : '', soldiers: g.teams[0].fallen });
         }
       }
       return out;
@@ -115,6 +134,12 @@ function bots() {
     console.table(res);
     all.push(...res);
     if (res.some((r) => r.result === 'win')) errors.push('mission 4 was won without the light wells');
+  }
+  if (!only || only.includes(3)) {
+    const res = await page.evaluate((runs) => Array.from({ length: Math.max(8, runs) }, (_, run) => { const g = playMission(3, 'patient', 500); return { level: 'patient', mission: 3, title: missionById(3).title, run, result: g.result, time: Math.round(g.time), stars: g.starsWon ? 1 + g.starsWon.map(Number).join('') : '' }; }), runs);
+    console.table(res);
+    all.push(...res);
+    if (!res.some((r) => /^11/.test(r.stars))) errors.push('mission 3: nobody got through unseen');
   }
   for (const id of new Set(all.map((r) => r.mission))) {
     const rs = all.filter((r) => r.mission === id);

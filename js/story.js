@@ -302,6 +302,7 @@ const MISSIONS = [
           if (now !== 0) return;
           const n = g.springsOf(0);
           for (const u of g.teamUnits(0)) { u.hp = u.maxHp; g.burst(u.x, u.y, '#ffffff', 4, 14); }
+          prePaint(g, 0, p.x, p.y + 20, 120); // they wake on their own colour, so nobody is seen before they have moved
           spawnGroup(g, 0, ['spyttsnegl', 'sprettbille', 'sprettbille'], { x: p.x - 20, y: p.y + 40 });
           if (n < 3) g.say('glim', TR('Et lys er tent! Tre venner våknet og blir med dere.'));
           else {
@@ -314,6 +315,7 @@ const MISSIONS = [
             r.us = r.us.filter((u) => !u.dead);
             const chase = r.us.some((u) => u.state === 'attack');
             if (chase && !r.chase) {
+              g.seen = true;
               const u = r.us.find((x) => x.state === 'attack');
               g.effects.push({ type: 'text', text: '!', x: u.x, y: u.y, z: 60, t: 0, life: 1.1, color: '#ff3d3d', big: true });
               g.sfx('alert');
@@ -328,7 +330,10 @@ const MISSIONS = [
               else if (g.time >= r.t) { r.t = 0; r.i = (r.i + 1) % r.way.length; const p = r.way[r.i]; r.us.forEach((u, k) => g.cmdMove([u], p.x + k * 26, p.y, true)); }
             }
           }
-          if (!g.over && !g.units.some((u) => u.team === 0 && u.def.painter)) g.fail(TR('Alle sneglene er borte, og uten dem kan ingen male over det grå. Hold dem gjemt på rosa maling!'));
+          const snails = g.units.filter((u) => u.team === 0 && !u.dead && u.def.painter).length;
+          if (snails < (g.snails || 0)) g.snailLost = true;
+          g.snails = snails;
+          if (!g.over && !snails) g.fail(TR('Alle sneglene er borte, og uten dem kan ingen male over det grå. Hold dem gjemt på rosa maling!'));
         },
       };
     },
@@ -651,7 +656,7 @@ function runMachine(g) {
   if (!mouth.dead) {
     if (!g.suck && g.time >= g.suckT) { g.suck = { x: mouth.x, y: mouth.y, r: 250, t0: g.time }; g.sfx('inhale'); }
     if (g.suck && g.time - g.suck.t0 > 3) {
-      const s = g.suck; g.suck = null; g.suckT = g.time + 15;
+      const s = g.suck; g.suck = null; g.suckT = g.time + 15; g.sucks = (g.sucks || 0) + 1;
       for (let i = 0; i < 80; i++) { const a = i * 2.39996, d = Math.sqrt(i / 80) * s.r; // (like the seeds of a sunflower, so that no patch is forgotten)
         g.paint.wash(s.x + Math.cos(a) * d, s.y + Math.sin(a) * d, 34); }
       g.effects.push({ type: 'wave', x: s.x, y: s.y, r: s.r, t: 0, life: 0.6, color: '#c8cbd2', inward: true });

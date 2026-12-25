@@ -10,9 +10,11 @@ const COLORS = {
   purple: { name: 'Lilla',   main: '#9b4dff', dark: '#5d22b5', light: '#d0abff' },
   teal:   { name: 'Turkis',  main: '#00c4b4', dark: '#00847a', light: '#80efe4' },
   yellow: { name: 'Gul',     main: '#ffcf0a', dark: '#b88f00', light: '#ffe980' },
+  ruby:   { name: 'Rubin',   main: '#e01238', dark: '#8a0620', light: '#ff8096' },
+  night:  { name: 'Natt',    main: '#2c3a8c', dark: '#141c52', light: '#8d9be0' },
   grey:   { name: 'Grå',     main: '#8f939d', dark: '#585c66', light: '#c8cbd2' },
 };
-const PLAYER_COLORS = ['orange', 'blue', 'pink', 'green', 'purple', 'teal', 'yellow'];
+const PLAYER_COLORS = ['orange', 'blue', 'pink', 'green', 'purple', 'teal', 'yellow', 'ruby', 'night']; // the last two are won with stars (js/stars.js)
 
 const FACTIONS = {
   stjerne: {

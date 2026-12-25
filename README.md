@@ -110,6 +110,10 @@ Opened from Couch Party Island, the missions you win are also told to the island
 
 Free play has five maps (Blomsterenga, Summeskogen, Krystallgrotta, Skyøya, and Solstranda), five difficulty levels from *Fredelig* (the computer never attacks) to *Vanskelig*, team colours, and an optional AI helper on your side.
 
+### Stars
+
+Every mission has three stars: one for winning, and two goals that belong to that mission (never be seen in the cave, wake the friends in all three springs, paint the mouth before it has sucked twice). The goals stand in the goals box while you play: gold means met right now, crossed out means lost in this try. They can be won in different tries, and only the first star opens the next mission. With extra help on they are not counted, and the box says so. Twelve stars bring a ruby paint to free play, and all twenty-one a midnight blue one. The rules and numbers are in `js/stars.js`; `tests/campaign.js` prints which stars the stand-in players get (a good plan often gets both goals, an ordinary win none or one).
+
 ## Project layout
 
 ```
@@ -129,6 +133,7 @@ js/art.js         2D cartoon art (portraits, 2D fallback)
 js/render.js      2D renderer (fallback, ground texture, minimap)
 js/audio.js       synthesised sound effects, music, read-aloud
 js/story.js       campaign missions, dialogue, free-play setup
+js/stars.js       the two goal stars of every mission, and what stars bring
 js/input.js       mouse, touch and keyboard
 js/hud.js         in-game HUD
 js/island.js      tells Couch Party Island which missions are won (only when opened from it)
@@ -162,6 +167,7 @@ node tests/island.js  # what Couch Party Island hears: missions won, written onc
 node tests/voice.js   # read-aloud speaks only with a voice for the language
 node tests/paint.js   # every paint rule, painters, springs, rain, and the same army on three grounds
 node tests/missions.js  # each mission's own rule, old saves, extra help, and the detail levels
+node tests/stars.js     # the stars of every mission, what is kept, and the colours they bring
 node tests/campaign.js 1,2 5  # stand-in players play missions 1 and 2 five times each (default: all, three times)
 node tests/matrix.js 20 middels eng  # AI vs AI for every pairing: games, level, map (fails above 65 % or below 35 %)
 ```

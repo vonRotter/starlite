@@ -56,7 +56,7 @@ class Game {
       isPlayer: !!t.isPlayer,
       gloom: !!t.gloom,
       noDefeat: !!t.noDefeat,
-      gathered: 0, lost: 0, killed: 0, made: 0,
+      gathered: 0, lost: 0, fallen: 0, killed: 0, made: 0,
       incomeMult: 1,
       up: { dmg: 0, armor: 0 },
       side: 1 << i,     // bit mask of this team and its allies
@@ -83,6 +83,7 @@ class Game {
     for (const t of this.teams) {
       if (t.aiKey) t.ai = new AI(this, t.id, t.aiKey, cfg.aiOpts && cfg.aiOpts[t.id]);
     }
+    this.mission = cfg.mission ?? null; // its number, for the goal stars (js/stars.js)
     this.objectives = (cfg.objectives || [{ type: 'destroyAll' }]).map((o) => Object.assign({ done: false }, o));
     if (cfg.onStart) cfg.onStart(this);
   }
@@ -1047,6 +1048,7 @@ class Game {
     if (killer) killer.killed++;
     this.teams[e.team].lost++;
     if (e.kind === 'unit') {
+      if (!e.def.worker) this.teams[e.team].fallen++;
       this.dying.push({ e, t: 0 });
       this.splat(e.x, e.y, 26, killer ? killer.id : e.team, true);
       this.burst(e.x, e.y, col, 14, this.hitH(e));
@@ -1380,6 +1382,7 @@ class Game {
     if (this.over) return;
     this.over = true;
     this.result = result;
+    this.starsWon = starsWon(this);
     if (result === 'win' && this.player >= 0) {
       const b = this.buildings.find((e) => e.team === this.player && !e.dead) || this.units.find((e) => e.team === this.player && !e.dead) || { x: this.map.pxW / 2, y: this.map.pxH / 2 };
       const c = this.teams[this.player].color;

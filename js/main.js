@@ -189,11 +189,12 @@ const App = {
       const locked = !missionOpen(id, this.progress), done = this.progress.done.includes(id);
       // what is missing: the one before, or for the finale the first one not won yet
       const need = id === FINALE ? MISSION_ORDER.find((x) => x !== id && !this.progress.done.includes(x)) : MISSION_ORDER[n - 1];
+      const held = starsHeld(id, this.progress), goals = locked ? '' : STARS[id].map((s) => s.text).join(' · ');
       return `<button class="mission ${locked ? 'locked' : ''} ${done ? 'done' : ''}" data-m="${i}" ${locked ? 'disabled' : ''}>
         <span class="num">${n + 1}</span><img src="${Art.icon(k, t, c, 160)}" alt="">
-        <h3>${m.title}</h3><p>${locked ? TR('Klar dette først: {m}', { m: missionById(need).title }) : m.subtitle}</p></button>`;
+        <h3>${m.title}</h3><p>${locked ? TR('Klar dette først: {m}', { m: missionById(need).title }) : m.subtitle}</p>${locked ? '' : `<span class="stars" title="${goals}">${held.map(starSVG).join('')}</span>`}</button>`;
     }).join('');
-    this.show('screen-campaign', `<h2>${TR('Historien om Glimra')}</h2><div class="missions">${cards}</div>
+    this.show('screen-campaign', `<h2>${TR('Historien om Glimra')}</h2><div class="star-sum">${starSVG(true)} ${TR('{n} av {m} stjerner', { n: starCount(this.progress), m: 3 * MISSIONS.length })}</div><div class="missions">${cards}</div>
       <div class="row-buttons"><button class="btn white" id="c-help"></button><button class="btn white" id="c-prologue">${TR('Se starten av historien')}</button><button class="btn white" id="c-back">${TR('Tilbake')}</button></div>`);
     document.querySelectorAll('[data-m]').forEach((b) => b.addEventListener('click', () => {
       if (b.disabled) return;
@@ -234,6 +235,7 @@ const App = {
   showSkirmish() {
     const s = Object.assign({ faction: 'stjerne', color: 'orange', enemy: 'random', helper: 'none', difficulty: 'lett', theme: 'eng' },
       safeStorageGet('starlite.skirmish', {}));
+    if (!colorOpen(s.color, this.progress)) s.color = 'orange';
     const render = () => {
       const fac = (id, sel, key) => {
         const f = FACTIONS[id];
@@ -245,7 +247,7 @@ const App = {
       const opt = (key, v, label, extra = '') => `<button class="choice ${s[key] === v ? 'sel' : ''}" data-k="${key}" data-v="${v}">${extra}${label}</button>`;
       const html = `<h2>${TR('Fri lek')}</h2><div class="panel setup">
         <div><h4>${TR('Velg ditt folk')}</h4><div class="choices">${['stjerne', 'summ', 'krystall'].map((id) => fac(id, s.faction === id, 'faction')).join('')}</div></div>
-        <div><h4>${TR('Velg farge')}</h4><div class="choices">${PLAYER_COLORS.map((c) => `<span class="swatch ${s.color === c ? 'sel' : ''}" data-k="color" data-v="${c}" title="${COLORS[c].name}" style="background:${COLORS[c].main}"></span>`).join('')}</div></div>
+        <div><h4>${TR('Velg farge')}</h4><div class="choices">${PLAYER_COLORS.filter((c) => colorOpen(c, this.progress)).map((c) => `<span class="swatch ${s.color === c ? 'sel' : ''}" data-k="color" data-v="${c}" title="${COLORS[c].name}" style="background:${COLORS[c].main}"></span>`).join('')}</div></div>
         <div><h4>${TR('Motstander')}</h4><div class="choices">${opt('enemy', 'random', TR('Tilfeldig'))}${['stjerne', 'summ', 'krystall', 'graa'].map((id) => opt('enemy', id, FACTIONS[id].name)).join('')}</div></div>
         <div><h4>${TR('Hjelper (en venn som spiller på ditt lag)')}</h4><div class="choices">${opt('helper', 'none', TR('Ingen'))}${['stjerne', 'summ', 'krystall'].map((id) => opt('helper', id, FACTIONS[id].name)).join('')}</div></div>
         <div><h4>${TR('Hvor vanskelig?')}</h4><div class="choices">${Object.entries(DIFFICULTIES).map(([k, d]) => opt('difficulty', k, `${d.name}<small>${d.desc}</small>`)).join('')}</div></div>
@@ -285,6 +287,7 @@ const App = {
   startMission(i) {
     const m = MISSIONS[i];
     const cfg = m.setup();
+    cfg.mission = m.id;
     if (this.help) { if (cfg.onHelp) cfg.onHelp(cfg); cfg.help = true; for (const t of cfg.teams) if (t.isPlayer && t.start) t.crystals = (t.crystals || 0) + 150; }
     this.startGame(cfg, { type: 'campaign', index: i }, true);
     const lines = (i === 0 && !safeStorageGet('starlite.prologueSeen', false)) ? PROLOGUE.concat(m.briefing) : m.briefing;
@@ -390,6 +393,11 @@ const App = {
         if (!this.progress.done.includes(m.id)) this.progress.done.push(m.id);
         // (what older versions of the game read: the highest of the first five missions that is open)
         if (m.id < FINALE) this.progress.unlocked = Math.max(this.progress.unlocked, m.id + 1);
+        const had = starCount(this.progress), held = starsHeld(m.id, this.progress), won = g.starsWon || [false, false];
+        this.newStars = won.map((w, i) => w && !held[i + 1]);
+        if (!this.progress.stars || typeof this.progress.stars !== 'object') this.progress.stars = {};
+        this.progress.stars[m.id] = won.map((w, i) => w || held[i + 1]);
+        this.newColors = Object.keys(STAR_COLORS).filter((c) => had < STAR_COLORS[c] && colorOpen(c, this.progress));
         safeStorageSet('starlite.progress', this.progress);
         tellIsland(this.progress.done);
         this.dialog(m.outro, () => {
@@ -408,6 +416,16 @@ const App = {
     this.on(id, () => { this.help = !this.help; safeStorageSet('starlite.help', this.help); show(); });
   },
 
+  /** On the result card: the three stars, which of them are new, and what they opened. */
+  starReport(g) {
+    if (!starsOf(g)) return '';
+    const held = starsHeld(g.mission, this.progress), goals = starsOf(g), fresh = this.newStars || [];
+    const row = (on, text, isNew) => `<div class="goal ${on ? '' : 'lost'}">${starSVG(on)}<span>${text}</span><b>${isNew ? TR('Ny!') : ''}</b></div>`;
+    const cols = (this.newColors || []).map((c) => `<p class="new-color"><span class="swatch" style="background:${COLORS[c].main}"></span>${TR('Ny farge i fri lek: {c}', { c: COLORS[c].name })}</p>`).join('');
+    return `<div class="goals big">${row(true, TR('Klar oppdraget'), false)}${goals.map((s, i) => row(held[i + 1], s.text, fresh[i])).join('')}
+      ${g.cfg.help ? `<p>${TR('Stjernemål telles ikke med ekstra hjelp.')}</p>` : ''}</div>${cols}`;
+  },
+
   showResult(win) {
     const g = this.game, P = g.teams[g.player];
     const isCampaign = this.meta.type === 'campaign';
@@ -420,6 +438,7 @@ const App = {
     this.show('screen-result', `
       <div class="result-title ${win ? '' : 'lose'}">${TR(win ? 'Hurra! Du vant!' : 'Å nei!')}</div>
       <div class="panel" style="max-width:460px;margin-top:20px">
+        ${isCampaign && win ? this.starReport(g) : ''}
         ${win ? '' : `<p style="font-size:20px;margin-top:0">${g.failText || TR('Det gikk ikke denne gangen, men du kan prøve igjen!')}</p>`}
         <div class="stats">
           <span>${TR('Krystaller samlet')}</span><b>${Math.floor(P.gathered)}</b>
@@ -431,7 +450,7 @@ const App = {
       </div>
       <div class="row-buttons">
         ${hasNext ? `<button class="btn big pink" id="r-next">${TR('Neste oppdrag')}</button>` : ''}
-        ${!win || !isCampaign ? `<button class="btn big" id="r-again">${TR(win ? 'Spill igjen' : 'Prøv igjen')}</button>` : ''}
+        <button class="btn big" id="r-again">${TR(win ? 'Spill igjen' : 'Prøv igjen')}</button>
         <button class="btn white" id="r-menu">${TR('Til menyen')}</button>
         ${!win && isCampaign ? '<button class="btn white" id="r-help"></button>' : ''}
       </div>`);
@@ -448,6 +467,7 @@ const App = {
       <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin:24px 0;position:relative">
         ${friends.map((f) => `<div style="text-align:center"><img src="${Art.icon('portrait', f, 'orange', 140)}" style="width:120px;height:120px;background:#fff;border:4px solid #2a2440;border-radius:50%"><div style="font-weight:700">${CHARS[f].name}</div></div>`).join('')}
       </div>
+      ${starsOf(this.game) ? `<div class="panel" style="max-width:460px;position:relative;margin-bottom:16px">${this.starReport(this.game)}</div>` : ''}
       <div class="panel" style="max-width:560px;text-align:center;font-size:20px;position:relative">
         ${LANG === 'en' ? TR('ENDING_TEXT') : `Du har klart hele historien! Takk for at du hjalp Stjernevennene, Summerne og Krystallvokterne.
         Nå kan du spille <b>Fri lek</b> så mye du vil.`}

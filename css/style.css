@@ -108,7 +108,6 @@ html, body {
 .mission h3 { margin: 6px 0 2px; font-size: 22px; }
 .mission p { margin: 0; font-size: 15px; opacity: 0.8; }
 .mission.locked { filter: grayscale(1); opacity: 0.55; cursor: default; }
-.mission.done::after { content: '✓'; position: absolute; top: 8px; right: 12px; font-size: 30px; font-weight: 700; color: #3bb54a; }
 .row-buttons { display: flex; gap: 14px; margin-top: 22px; flex-wrap: wrap; justify-content: center; }
 
 /* skirmish setup */
@@ -309,3 +308,24 @@ kbd { background: #fff; border: 2px solid var(--ink); border-bottom-width: 4px; 
   .pill.paint .label { display: none; }
   .dialog-box { flex-direction: column; align-items: flex-start; }
 }
+
+/* stars: three on a mission's card, two goals in the goals box, and the report on the result card */
+.star { width: 20px; height: 20px; flex: 0 0 20px; }
+.star path { fill: #fff; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; }
+.star.on path { fill: #ffcf0a; }
+.mission .stars { position: absolute; top: 8px; right: 10px; display: flex; gap: 1px; }
+.mission .stars .star { width: 28px; height: 28px; flex-basis: 28px; }
+.star-sum { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 20px; margin: -6px 0 18px; background: var(--paper); border: 3px solid var(--ink); border-radius: 16px; padding: 3px 14px; }
+.goals { margin-top: 7px; padding-top: 5px; border-top: 3px dotted rgba(42,36,64,0.3); font-size: 15px; }
+.goals-h { font-size: 13px; font-weight: 700; opacity: 0.7; }
+.goal { display: flex; gap: 6px; align-items: center; font-weight: 600; }
+.goal .star { width: 17px; height: 17px; flex-basis: 17px; }
+.goal b { margin-left: auto; padding-left: 10px; white-space: nowrap; }
+.goal.lost { opacity: 0.5; }
+#objectives .goal.lost span { text-decoration: line-through; }
+.goals.big { margin: 0 0 12px; padding: 0 0 10px; border-top: 0; border-bottom: 3px dotted rgba(42,36,64,0.3); font-size: 18px; }
+.goals.big .goal { padding: 3px 0; }
+.goals.big .goal .star { width: 30px; height: 30px; flex-basis: 30px; }
+.goals.big b { color: var(--pink); }
+.goals p { margin: 6px 0 0; font-size: 15px; }
+.new-color { display: flex; align-items: center; gap: 8px; font-weight: 700; margin: 0 0 10px; }
