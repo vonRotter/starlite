@@ -18,7 +18,7 @@ class PaintLayer {
     this.counts = {};
     this.total = 0;
     for (let y = 0; y < this.gh; y++) for (let x = 0; x < this.gw; x++) {
-      if (map.terrainOpen(Math.floor((x * PAINT_CELL) / TILE), Math.floor((y * PAINT_CELL) / TILE))) { this.total++; this.open[y * this.gw + x] = 1; }
+      if (map.dry(Math.floor((x * PAINT_CELL) / TILE), Math.floor((y * PAINT_CELL) / TILE))) { this.total++; this.open[y * this.gw + x] = 1; }
     }
     this.canvas = document.createElement('canvas');
     this.canvas.width = Math.ceil(map.pxW * PAINT_SCALE);

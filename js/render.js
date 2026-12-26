@@ -24,6 +24,7 @@ class Renderer {
     const c = this.cam;
     return { x: (x - c.x) * c.zoom, y: (y - c.y - h * 0.5) * c.zoom };
   }
+  onLand(x, y) { return y; }
   // Rough screen-space footprint used for clicking on a building.
   buildingScreenBox(b) {
     const S = b.size * TILE, a = this.project(b.x - S / 2, b.y - S / 2 - 14), c = this.project(b.x + S / 2, b.y + S / 2);
@@ -73,6 +74,7 @@ class Renderer {
       ctx.fillStyle = rgba(rng() < 0.5 ? th.patch : shade(th.ground[0], -0.12), 0.55);
       ctx.fillRect(rng() * map.pxW, rng() * map.pxH, 2 + rng() * 2, 2 + rng() * 2);
     }
+    this.drawLand(ctx, map, rng);
     for (const d of map.decos) this.drawDeco(ctx, d);
     this.ground = ground;
 
@@ -88,6 +90,30 @@ class Renderer {
     m.drawImage(ground, 0, 0, mw, mh);
     m.drawImage(obs, 0, 0, mw, mh);
     this.mmBg = mmBg;
+  }
+
+  // Wide fields of other colours, and the trodden paths between the places that matter (js/layouts.js).
+  drawLand(ctx, map, rng) {
+    const th = map.theme; if (!map.trails.length) return;
+    ctx.save(); ctx.filter = 'blur(14px)';
+    for (let i = 0; i < (map.w * map.h) / 150; i++) {
+      const x = rng() * map.pxW, y = rng() * map.pxH, r = 50 + rng() * 120; ctx.fillStyle = rgba(th.zones[i % 2], 0.8);
+      ctx.beginPath(); for (let k = 0; k < 4; k++) ctx.ellipse(x + (rng() - 0.5) * r, y + (rng() - 0.5) * r * 0.8, r * (0.4 + rng() * 0.5), r * (0.3 + rng() * 0.3), rng() * 3, 0, TAU); ctx.fill();
+    }
+    // in the cave the crystals throw their light on the ground
+    if (map.themeKey === 'grotte') { ctx.filter = 'none'; for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) if (map.tiles[y * map.w + x] === T_ROCK && rng() < 0.2) { const cx = (x + 0.5) * TILE, cy = (y + 0.5) * TILE, r = 90 + rng() * 70, col = ['#6ff3ff', '#ff9fe6', '#8fb4ff'][Math.floor(rng() * 3)], gr = ctx.createRadialGradient(cx, cy, 0, cx, cy, r); gr.addColorStop(0, rgba(col, 0.55)); gr.addColorStop(1, rgba(col, 0)); ctx.fillStyle = gr; ctx.fillRect(cx - r, cy - r, r * 2, r * 2); } }
+    ctx.lineJoin = ctx.lineCap = 'round';
+    const walk = (width, col, blur) => {
+      ctx.filter = `blur(${blur}px)`; ctx.strokeStyle = col; ctx.lineWidth = width; ctx.beginPath();
+      for (const t of map.trails) { ctx.moveTo(t[0].x, t[0].y); for (let i = 1; i < t.length - 1; i++) ctx.quadraticCurveTo(t[i].x, t[i].y, (t[i].x + t[i + 1].x) / 2, (t[i].y + t[i + 1].y) / 2); const e = t[t.length - 1]; ctx.lineTo(e.x, e.y); }
+      ctx.stroke();
+    };
+    walk(42, rgba(shade(th.trail, -0.25), 0.4), 6); walk(28, rgba(th.trail, 0.95), 4);
+    ctx.filter = 'none';
+    for (const t of map.trails) for (let i = 1; i < t.length; i++) { // stones and footprints along the way
+      const a = t[i - 1], b = t[i], n = dist(a.x, a.y, b.x, b.y) / 26; for (let k = 0; k < n; k++) { const f = rng(), x = lerp(a.x, b.x, f) + (rng() - 0.5) * 34, y = lerp(a.y, b.y, f) + (rng() - 0.5) * 34, r = 1.6 + rng() * 3.4; Art.ell(ctx, x, y, r, r * 0.72, rgba(shade(th.trail, rng() < 0.5 ? -0.3 : 0.4), 0.7), null); }
+    }
+    ctx.restore();
   }
 
   drawDeco(ctx, d) {
@@ -136,6 +162,19 @@ class Renderer {
       for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) if (map.tiles[y * map.w + x] === t) out.push([x, y, rng(), rng(), rng()]);
       return out;
     };
+    // High ground, its cliffs, shallows, and where the island ends
+    if (map.hgt) {
+      const px = 8, n = map.hgtW;
+      for (let y = 0; y < map.hgtH; y++) for (let x = 0; x < n; x++) {
+        const v = map.hgt[y * n + x] / HILL; if (v < 0.04) continue;
+        const s = (map.hgt[y * n + Math.max(0, x - 1)] - map.hgt[y * n + Math.min(n - 1, x + 1)]) + (map.hgt[Math.max(0, y - 1) * n + x] - map.hgt[Math.min(map.hgtH - 1, y + 1) * n + x]), cliff = map.tiles[(y >> 2) * map.w + (x >> 2)] === T_CLIFF;
+        ctx.fillStyle = cliff ? rgba(shade(th.obstacleDark, 0.15), 0.85) : s ? `rgba(60,40,90,${0.1 + 0.15 * (1 - v)})` : `rgba(255,255,235,${0.22 * v})`; ctx.fillRect(x * px, y * px, px, px);
+      }
+    }
+    for (const [x, y] of tilesOf(T_SHOAL)) { ctx.fillStyle = rgba(th.waterLight, 0.75); ctx.fillRect(x * TILE - 1, y * TILE - 1, TILE + 2, TILE + 2); }
+    const none = tilesOf(T_VOID);
+    for (const [x, y] of none) Art.circ(ctx, (x + 0.5) * TILE, (y + 0.5) * TILE, 21, rgba('#2a2440', 1), null);
+    this.fillGaps(ctx, map, none, T_VOID, 20, '#2a2440');
     // Water: merged blobs.
     const water = tilesOf(T_WATER);
     const wc = (x, y) => [(x + 0.5) * TILE, (y + 0.5) * TILE];

@@ -687,7 +687,7 @@ const MAP_CHOICES = ['eng', 'skog', 'grotte', 'sky', 'strand'];
 function skirmishConfig(o) {
   const three = !!o.helper;
   const w = three ? 68 : 64, h = three ? 50 : 48;
-  const starts = skirmishStarts(w, h, three ? 3 : 2);
+  const starts = skirmishStarts(w, h, three ? 3 : 2), spots = layoutSpots(o.theme, w, h);
   const teams = [
     { faction: o.faction, color: o.color, isPlayer: true, start: starts[0], crystals: 100, allies: three ? [2] : [] },
     { faction: o.enemy, color: o.enemyColor, start: starts[1], ai: o.difficulty },
@@ -695,8 +695,8 @@ function skirmishConfig(o) {
   if (three) teams.push({ faction: o.helper, color: o.helperColor, start: starts[2], ai: o.difficulty === 'fredelig' ? 'fredelig' : 'lett', allies: [0] });
   return {
     map: {
-      w, h, seed: o.seed, theme: o.theme, bases: starts,
-      expansions: expansionSpots(w, h, starts), springs: springSpots(w, h),
+      w, h, seed: o.seed, theme: o.theme, bases: starts, layout: o.theme,
+      expansions: spots.expansions.filter((e) => starts.every((s) => Math.hypot(e.tx - s.tx, e.ty - s.ty) > 8)), springs: spots.springs,
     },
     teams,
     aiOpts: three ? { 2: { targetTeam: 1 } } : {},

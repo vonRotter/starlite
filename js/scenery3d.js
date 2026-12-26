@@ -1,8 +1,9 @@
 // The land itself in 3D: the ground with its relief, living water, wet paint, the rock the island is made of, and
 // everything that grows on it. Only for the eye: the game's own map (tiles, paint grid) decides where one can walk,
-// and the ground stays flat under the units, so clicking and walking are exact. Hills are light and shade.
+// and the renderer lifts everything by the height the map says (map.heightAt). Small hills are only light and shade.
 import * as THREE from 'three';
 import { RIM_ORDER, GEO, join, mat, outlineMat } from './models3d.js';
+import { landmark, life, waterfalls } from './landmarks3d.js';
 
 const PI = Math.PI;
 const time = { value: 0 }; // shared clock for wind and water
@@ -11,23 +12,23 @@ const time = { value: 0 }; // shared clock for wind and water
 export const LOOK = {
   eng: { // a bright spring morning
     sky: ['#24306e', '#4858a8', '#8f7cc9'], glow: ['255,190,220', '120,200,255', '255,230,150'], stars: 0.6,
-    sun: '#fff1d2', sunI: 2.35, dir: [-620, 900, 330], hemi: ['#f3f8ff', '#7d6aa0'], hemiI: 1.0, soil: ['#8a5a3c', '#6d4a55', '#4b3a5e'], shore: '#e6d79a', lip: '#5fae4e', relief: 1,
+    sun: '#fff1d2', sunI: 2.35, dir: [-620, 900, 330], hemi: ['#f3f8ff', '#7d6aa0'], hemiI: 1.0, soil: ['#8a5a3c', '#6d4a55', '#4b3a5e'], shore: '#e6d79a', lip: '#5fae4e', relief: 1, cliff: ['#c79a66', '#8a5f48'],
   },
   skog: { // green shade with low golden light
     sky: ['#0f2a33', '#1f4a4a', '#4b6b45'], glow: ['160,255,170', '255,220,120', '70,160,150'], stars: 0.4,
-    sun: '#ffe2a0', sunI: 2.2, dir: [-820, 640, 180], hemi: ['#d8f5dc', '#4d5a86'], hemiI: 0.92, soil: ['#6b4a32', '#4f3d3c', '#33303f'], shore: '#a89868', lip: '#3f8a46', relief: 1.5, tone: '#dbe8d0',
+    sun: '#ffe2a0', sunI: 2.2, dir: [-820, 640, 180], hemi: ['#d8f5dc', '#4d5a86'], hemiI: 0.92, soil: ['#6b4a32', '#4f3d3c', '#33303f'], shore: '#a89868', lip: '#3f8a46', relief: 1.5, cliff: ['#8f7a5c', '#54483f'], tone: '#dbe8d0',
   },
   grotte: { // cool half-dark, lit by the crystals
     sky: ['#0d0a26', '#1b1244', '#3a1c5e'], glow: ['94,230,255', '255,110,210', '150,110,255'], stars: 0.25,
-    sun: '#c9d2ff', sunI: 1.55, dir: [-260, 1000, 420], hemi: ['#b9b2ff', '#5a2f78'], hemiI: 0.95, soil: ['#5b4a86', '#41346c', '#2a2150'], shore: '#8d7fc0', lip: '#8272b5', relief: 1.8, tone: '#a99ad6',
+    sun: '#c9d2ff', sunI: 1.55, dir: [-260, 1000, 420], hemi: ['#b9b2ff', '#5a2f78'], hemiI: 0.95, soil: ['#5b4a86', '#41346c', '#2a2150'], shore: '#8d7fc0', lip: '#8272b5', relief: 1.8, cliff: ['#d9c8ff', '#4a3a92'], tone: '#a99ad6',
   },
   sky: { // high up, white and clear
     sky: ['#4b6fc4', '#86a8e8', '#f3c9dd'], glow: ['255,255,255', '255,210,230', '200,230,255'], stars: 0.35,
-    sun: '#fff4e6', sunI: 2.0, dir: [-480, 1000, 300], hemi: ['#f4f7ff', '#8f9fe0'], hemiI: 0.95, soil: ['#c8d2ee', '#a3b0da', '#7f8cc0'], shore: '#f7fbff', lip: '#cdd8f3', relief: 1.6, tone: '#a9bbea',
+    sun: '#fff4e6', sunI: 2.0, dir: [-480, 1000, 300], hemi: ['#f4f7ff', '#8f9fe0'], hemiI: 0.95, soil: ['#c8d2ee', '#a3b0da', '#7f8cc0'], shore: '#f7fbff', lip: '#cdd8f3', relief: 1.6, cliff: ['#ffffff', '#b9c6ea'], tone: '#a9bbea',
   },
   strand: { // late afternoon by the sea
     sky: ['#3a2a68', '#a4507e', '#f29a6b'], glow: ['255,190,120', '255,120,150', '255,230,170'], stars: 0.45,
-    sun: '#ffd49a', sunI: 2.5, dir: [-900, 560, 260], hemi: ['#fff0e0', '#8a5a94'], hemiI: 0.95, soil: ['#d0a268', '#a87550', '#744a4e'], shore: '#fff3c9', lip: '#e3bf7c', relief: 1.2,
+    sun: '#ffd49a', sunI: 2.5, dir: [-900, 560, 260], hemi: ['#fff0e0', '#8a5a94'], hemiI: 0.95, soil: ['#d0a268', '#a87550', '#744a4e'], shore: '#fff3c9', lip: '#e3bf7c', relief: 1.2, cliff: ['#e8b878', '#a9704c'],
   },
 };
 
@@ -86,11 +87,12 @@ function landTexture(map) {
     }
     return a;
   };
-  const water = field(T_WATER), rock = field(T_ROCK), big = noise2(map.w * 7 + 1, 16), mid = noise2(map.h * 5 + 2, 32), fine = noise2(99, 64);
+  const water = field(T_WATER), shoal = field(T_SHOAL), rock = field(T_ROCK), big = noise2(map.w * 7 + 1, 16), mid = noise2(map.h * 5 + 2, 32), fine = noise2(99, 64);
   const d = new Uint16Array(n * 4), f = THREE.DataUtils.toHalfFloat, hills = new Float32Array(n);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const i = y * w + x, X = x * CELL, Y = y * CELL;
     const hill = big(X / 190, Y / 150) * 0.62 + mid(X / 80, Y / 66) * 0.28 + fine(X / 30, Y / 30) * 0.1;
+    if (shoal[i] > 0) water[i] = Math.min(1, water[i] + shoal[i] * 0.53); // (just wet)
     hills[i] = hill + rock[i] * 0.16 - water[i] * 0.3;
     // (a wavy shore: the lakes are made of square tiles)
     const shore = 1 - Math.min(1, Math.abs(water[i] - 0.42) / 0.42);
@@ -104,6 +106,74 @@ function landTexture(map) {
   t.magFilter = t.minFilter = THREE.LinearFilter;
   t.needsUpdate = true;
   return t;
+}
+
+/** How high the ground is, for the shaders: the ground itself and everything that lies flat on it (rings, spots, shade). */
+export const relief = { uHgt: { value: null }, uHgtSize: { value: new THREE.Vector2(1, 1) } };
+function heightTexture(map) {
+  const w = map.hgt ? map.hgtW : 1, h = map.hgt ? map.hgtH : 1, d = new Uint16Array(w * h);
+  if (map.hgt) for (let i = 0; i < d.length; i++) d[i] = THREE.DataUtils.toHalfFloat(map.hgt[i]);
+  const t = new THREE.DataTexture(d, w, h, THREE.RedFormat, THREE.HalfFloatType);
+  t.magFilter = t.minFilter = THREE.LinearFilter; t.unpackAlignment = 2; t.needsUpdate = true;
+  return t;
+}
+/** Makes a flat thing follow the ground. */
+export function drape(m) {
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, relief);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform sampler2D uHgt; uniform vec2 uHgtSize;').replace('#include <project_vertex>', `
+      vec4 wp = vec4(transformed, 1.0);
+      #ifdef USE_INSTANCING
+        wp = instanceMatrix * wp;
+      #endif
+      wp = modelMatrix * wp; wp.y += texture2D(uHgt, clamp(wp.xz / uHgtSize, 0.0, 1.0)).r;
+      vec4 mvPosition = viewMatrix * wp; gl_Position = projectionMatrix * mvPosition; gl_Position.z -= 0.0016 * gl_Position.w;`);
+  };
+  return m;
+}
+
+// ---------- the shape of the island ----------
+const EDGE = 16, OUT = 4; // the coast is found on a grid of points this far apart, which reaches this many outside the map
+/** Where there is land: above 0. The map's rectangle with a rough rim, less everything that is void. */
+function coast(map) {
+  const gw = Math.ceil(map.pxW / EDGE) + 1 + OUT * 2, gh = Math.ceil(map.pxH / EDGE) + 1 + OUT * 2, n = gw * gh, rim = noise2(31, 64), wavy = noise2(map.w + 11, 32);
+  let a = new Float32Array(n), b = new Float32Array(n);
+  for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) {
+    let s = 0; // (a point sits on the corner of four tiles, or in the middle of a side)
+    for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const tx = clamp(Math.floor(((x - OUT) * EDGE + i) / TILE), 0, map.w - 1), ty = clamp(Math.floor(((y - OUT) * EDGE + j) / TILE), 0, map.h - 1); if (map.tiles[ty * map.w + tx] !== T_VOID) s += 0.25; }
+    a[y * gw + x] = s;
+  }
+  const solid = a.slice();
+  for (const [dx, dy] of [[1, 0], [0, 1], [1, 0], [0, 1]]) {
+    for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) b[y * gw + x] = (a[clamp(y - dy, 0, gh - 1) * gw + clamp(x - dx, 0, gw - 1)] + a[y * gw + x] * 2 + a[clamp(y + dy, 0, gh - 1) * gw + clamp(x + dx, 0, gw - 1)]) / 4;
+    [a, b] = [b, a];
+  }
+  for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) {
+    const i = y * gw + x, X = (x - OUT) * EDGE, Y = (y - OUT) * EDGE, e = Math.hypot(Math.max(-X, X - map.pxW, 0), Math.max(-Y, Y - map.pxH, 0));
+    const inside = a[i] - 0.4 + (wavy(X / 60, Y / 60) - 0.5) * 0.34 * (solid[i] < 1 || a[i] < 0.95 ? 1 : 0);
+    b[i] = clamp(Math.min(inside, 0.6 - e / (22 + rim(X / 70 + 9, Y / 70 + 9) * 34)), -0.6, 0.6);
+    if (x === 0 || y === 0 || x === gw - 1 || y === gh - 1) b[i] = Math.min(b[i], -0.3);
+  }
+  const at = (X, Y) => { const u = clamp(X / EDGE + OUT, 0, gw - 1.001), v = clamp(Y / EDGE + OUT, 0, gh - 1.001), i = Math.floor(u), j = Math.floor(v), p = u - i, q = v - j; return (b[j * gw + i] * (1 - p) + b[j * gw + i + 1] * p) * (1 - q) + (b[(j + 1) * gw + i] * (1 - p) + b[(j + 1) * gw + i + 1] * p) * q; };
+  // the line where it is 0, as closed loops with the land on the right-hand side
+  const next = new Map(), pt = new Map(), key = (i, j, side) => (j * gw + i) * 2 + side; // side 0: the edge to the right of a point, 1: the edge below it
+  const cross = (i, j, side) => { const k = key(i, j, side); if (!pt.has(k)) { const v0 = b[j * gw + i], v1 = side ? b[(j + 1) * gw + i] : b[j * gw + i + 1], t = clamp(v0 / (v0 - v1), 0.02, 0.98); pt.set(k, { x: (i - OUT + (side ? 0 : t)) * EDGE, z: (j - OUT + (side ? t : 0)) * EDGE }); } return k; };
+  for (let j = 0; j < gh - 1; j++) for (let i = 0; i < gw - 1; i++) {
+    const c = [b[j * gw + i] > 0, b[j * gw + i + 1] > 0, b[(j + 1) * gw + i + 1] > 0, b[(j + 1) * gw + i] > 0], E = [() => cross(i, j, 0), () => cross(i + 1, j, 1), () => cross(i, j + 1, 0), () => cross(i, j, 1)], ins = [], outs = [];
+    for (let k = 0; k < 4; k++) if (c[k] !== c[(k + 1) % 4]) (c[k] ? outs : ins).push(k); // walking round the square: leaving the land, or coming back to it
+    for (const o of outs) { let k = o; do k = (k + 1) % 4; while (!ins.includes(k)); next.set(E[o](), E[k]()); }
+  }
+  const loops = [];
+  while (next.size) { const [first] = next.keys(), l = []; let k = first; while (next.has(k)) { l.push(pt.get(k)); const q = next.get(k); next.delete(k); k = q; } if (l.length > 5) loops.push(l); }
+  for (const l of loops) {
+    for (let i = 0; i < l.length; i++) { const p = l[(i + l.length - 2) % l.length], q = l[(i + 2) % l.length], d = Math.hypot(q.x - p.x, q.z - p.z) || 1; l[i].nx = (q.z - p.z) / d; l[i].nz = -(q.x - p.x) / d; }
+    const p = l[0]; if (at(p.x + p.nx * 6, p.z + p.nz * 6) > at(p.x - p.nx * 6, p.z - p.nz * 6)) for (const v of l) { v.nx *= -1; v.nz *= -1; }
+    for (const v of l) { let d = 0; while (d < 420 && at(v.x - v.nx * (d + 10), v.z - v.nz * (d + 10)) > 0) d += 10; v.room = Math.max(6, d / 2 - 4); } // how far in one may go before the other side comes
+  }
+  const tex = new Uint16Array(n); for (let i = 0; i < n; i++) tex[i] = THREE.DataUtils.toHalfFloat(b[i]);
+  const t = new THREE.DataTexture(tex, gw, gh, THREE.RedFormat, THREE.HalfFloatType);
+  t.magFilter = t.minFilter = THREE.LinearFilter; t.unpackAlignment = 2; t.needsUpdate = true;
+  return { at, loops, tex: t, gw, gh };
 }
 
 /** A tile of repeating noise for ripples and sparkle. */
@@ -126,6 +196,8 @@ function ripples() {
 }
 
 const GROUND_FRAG = /* glsl */ `
+  float shore0 = texture2D(uCoast, (vW / 16.0 + 4.5) / uCoastSize).r;
+  if (shore0 < -0.012) discard;
   vec2 luv = clamp(vW / uSize, 0.0, 1.0);
   vec4 land = texture2D(uLand, luv);
   float rip = texture2D(uRip, vW / 210.0).b;
@@ -136,6 +208,22 @@ const GROUND_FRAG = /* glsl */ `
   diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * uUnder, under);
   float rough = 0.93;
   vec3 glow = vec3(0.0);
+  // --- high ground: the steep sides are bare rock in layers, with a bright lip on top
+  float lift = 0.0, steep = 0.0;
+  #ifdef HILLS
+    vec2 he = vec2(7.0) / uHgtSize, huv = vW / uHgtSize;
+    vec2 fall = vec2(texture2D(uHgt, huv - vec2(he.x, 0.0)).r - texture2D(uHgt, huv + vec2(he.x, 0.0)).r, texture2D(uHgt, huv - vec2(0.0, he.y)).r - texture2D(uHgt, huv + vec2(0.0, he.y)).r) / 14.0;
+    lift = texture2D(uHgt, huv).r / 46.0; steep = smoothstep(0.42, 0.66, length(fall));
+    diffuseColor.rgb *= 1.0 + 0.15 * lift;
+    float hem = smoothstep(0.02, 0.25, length(fall)) * (1.0 - steep);
+    diffuseColor.rgb *= 1.0 - 0.30 * hem * (1.0 - smoothstep(0.2, 0.5, lift));            // shade at the foot
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.16 + 0.03, hem * smoothstep(0.6, 0.9, lift));
+    float layer = 0.5 + 0.5 * sin(lift * 15.0 + (rip - 0.5) * 7.0);
+    vec3 wall = mix(uCliff2, uCliff, smoothstep(0.0, 0.9, lift)) * (0.8 + 0.28 * smoothstep(0.35, 0.65, layer)) * (0.92 + 0.2 * rip);
+    diffuseColor.rgb = mix(diffuseColor.rgb, wall, steep);
+    diffuseColor.rgb *= 1.0 - 0.5 * smoothstep(0.12, 0.35, length(fall)) * smoothstep(0.76, 0.86, lift) * (1.0 - smoothstep(0.92, 0.985, lift)); // a dark line along the edge
+    tilt = mix(tilt, vec2(0.0), steep) + fall * 1.05;
+  #endif
   float inMap = 1.0 - smoothstep(0.0, 7.0, length(max(max(-vW, vW - uSize), 0.0)));
 
   // --- paint: thick, wet, with bright edges
@@ -168,6 +256,7 @@ const GROUND_FRAG = /* glsl */ `
     // toy-like highlights: soft white streaks where the wet surface leans towards the light, and along the lit edge
     float lean = dot(wave, vec2(-0.75, 0.66)) + land.g * -0.5;
     // (in the paint's own colour: white is kept for the figures)
+    lean *= 1.0 - steep;
     float shine = smoothstep(0.21, 0.27, lean) * (0.14 + 0.3 * ours);
     float edge = smoothstep(0.30, 0.75, dot(vec2(pr - pl, pu - pd), vec2(0.7, 0.7))) * 0.55;
     glow += (shine * (col * 0.9 + 0.045) + edge) * cover * (1.0 - 0.6 * theirs);
@@ -205,36 +294,44 @@ const GROUND_FRAG = /* glsl */ `
   }
 
   // --- the rim outside the map: bare rock
-  float out1 = length(max(max(-vW, vW - uSize), 0.0));
-  float lip = smoothstep(2.0, 9.0, out1 + (rip - 0.5) * 9.0);
+  float lip = 1.0 - smoothstep(0.06, 0.17, shore0 + (rip - 0.5) * 0.12);
   diffuseColor.rgb = mix(diffuseColor.rgb, uLip * (0.75 + 0.5 * rip), lip * (1.0 - wet));
 
   roughnessFactor = rough;
   normal = normalize((viewMatrix * vec4(normalize(vec3(tilt.x, 1.0, tilt.y)), 0.0)).xyz);
 `;
 
-function buildGround(r, game, L, outline) {
+function buildGround(r, game, L, C) {
   const map = game.map, W = map.pxW, H = map.pxH, th = map.theme;
-  const shape = new THREE.Shape();
-  outline.forEach((p, i) => (i ? shape.lineTo(p.x, -p.z) : shape.moveTo(p.x, -p.z)));
-  const geo = new THREE.ShapeGeometry(shape).rotateX(-PI / 2);
-  const uv = geo.attributes.uv, pos = geo.attributes.position;
-  for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) / W, 1 - pos.getZ(i) / H);
+  // a net of squares over everything that is land, lifted to the height of the ground
+  const x0 = -OUT * EDGE, nx = C.gw - 1, nz = C.gh - 1, pos = [], uvs = [], idx = [], id = new Int32Array((nx + 1) * (nz + 1)).fill(-1), up = new THREE.Vector3(0, 1, 0);
+  const vert = (i, j) => { const k = j * (nx + 1) + i; if (id[k] < 0) { const x = x0 + i * EDGE, z = x0 + j * EDGE; id[k] = pos.length / 3; pos.push(x, map.heightAt(x, z), z); uvs.push(x / W, 1 - z / H); } return id[k]; };
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+    const X = x0 + i * EDGE, Z = x0 + j * EDGE;
+    if (Math.max(C.at(X, Z), C.at(X + EDGE - 0.1, Z), C.at(X, Z + EDGE - 0.1), C.at(X + EDGE - 0.1, Z + EDGE - 0.1)) <= -0.02) continue;
+    const a = vert(i, j), b = vert(i + 1, j), c = vert(i, j + 1), d = vert(i + 1, j + 1);
+    if (Math.abs(pos[a * 3 + 1] - pos[d * 3 + 1]) <= Math.abs(pos[b * 3 + 1] - pos[c * 3 + 1])) idx.push(a, c, d, a, d, b); else idx.push(a, c, b, b, c, d);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => up.getComponent(i % 3)), 3)); geo.setIndex(idx);
   const c = (s) => ({ value: new THREE.Color(s) });
   const water = new THREE.Color(th.water);
   const u = {
     uSize: { value: new THREE.Vector2(W, H) }, uLand: { value: landTexture(map) }, uPaint: { value: null }, uOwn: { value: null }, uRip: { value: ripples() }, uTime: time,
+    uCoast: { value: C.tex }, uCoastSize: { value: new THREE.Vector2(C.gw, C.gh) }, uHgt: relief.uHgt, uHgtSize: relief.uHgtSize, uCliff: c(L.cliff[0]), uCliff2: c(L.cliff[1]),
     uRelief: { value: L.relief }, uTone: c(L.tone || '#ffffff'), uUnder: c(shade(th.ground[0], -0.45)), uShore: c(L.shore), uLip: c(L.lip),
     uShallow: { value: water.clone().lerp(new THREE.Color(th.waterLight), 0.35) }, uDeep: { value: water.clone().multiplyScalar(0.42).lerp(new THREE.Color('#1d3f9c'), 0.35) },
   };
   const m = new THREE.MeshStandardMaterial({ map: r.groundTex, roughness: 0.92, envMap: r.envTex, envMapIntensity: 0.3 });
+  if (map.hgt) m.defines.HILLS = 1;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = position.xz;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-        varying vec2 vW; uniform vec2 uSize; uniform sampler2D uLand, uPaint, uOwn, uRip; uniform float uTime, uRelief;
-        uniform vec3 uTone, uUnder, uShore, uLip, uShallow, uDeep;`)
+        varying vec2 vW; uniform vec2 uSize, uCoastSize, uHgtSize; uniform sampler2D uLand, uPaint, uOwn, uRip, uCoast, uHgt; uniform float uTime, uRelief;
+        uniform vec3 uCliff, uCliff2, uTone, uUnder, uShore, uLip, uShallow, uDeep;`)
       .replace('#include <normal_fragment_maps>', GROUND_FRAG)
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += glow;');
   };
@@ -245,27 +342,8 @@ function buildGround(r, game, L, outline) {
 }
 
 // ---------- the rock under the island ----------
-/** The island's outline: the map's rectangle with a rough rim of rock outside it. */
-function islandOutline(W, H, rng) {
-  const pts = [], step = 24, corner = 46;
-  const rim = noise2(31, 64);
-  let k = 0;
-  const add = (x, z, nx, nz, extra = 0) => {
-    const o = 9 + rim(k * 0.37, 3) * 26 + rng() * 5 + extra;
-    pts.push({ x: x + nx * o, z: z + nz * o, nx, nz }); k++;
-  };
-  const side = (x0, z0, x1, z1, nx, nz) => { // one side, then the round corner after it
-    const len = Math.hypot(x1 - x0, z1 - z0), n = Math.round(len / step);
-    for (let i = 0; i < n; i++) add(x0 + ((x1 - x0) * i) / n, z0 + ((z1 - z0) * i) / n, nx, nz);
-    const a0 = Math.atan2(nz, nx);
-    for (let i = 0; i < 4; i++) { const a = a0 + (i / 4) * (PI / 2); add(x1, z1, Math.cos(a), Math.sin(a), Math.sin((i / 4) * PI) * corner * 0.2); }
-  };
-  side(0, 0, W, 0, 0, -1); side(W, 0, W, H, 1, 0); side(W, H, 0, H, 0, 1); side(0, H, 0, 0, -1, 0);
-  return pts;
-}
-
-function buildCliff(outline, L, W, H, rng) {
-  const N = outline.length, cx = W / 2, cz = H / 2;
+function buildCliff(outline, L, map, rng) {
+  const N = outline.length;
   const soil = L.soil.map((s) => new THREE.Color(s)), lip = new THREE.Color(L.lip);
   const col = noise2(17, 64);
   // [depth, how far in (px), how rough, colour]
@@ -273,12 +351,11 @@ function buildCliff(outline, L, W, H, rng) {
     [-108, 44, 30, soil[1]], [-170, 96, 44, soil[1].clone().lerp(soil[2], 0.6)], [-250, 190, 60, soil[2]], [-360, 380, 80, soil[2].clone().multiplyScalar(0.7)]];
   const grid = rows.map(([y, inn, rough], j) => outline.map((p, i) => {
     const pillar = (col(i * 0.31, j * 0.23) - 0.5) * 2 * rough + (rng() - 0.5) * rough * 0.5, d = inn + pillar;
-    let x = p.x - p.nx * d, z = p.z - p.nz * d;
-    const lim = Math.min(W, H) * 0.42; // never past the middle
-    x = clamp(x, cx - Math.max(10, Math.abs(p.x - cx)), cx + Math.max(10, Math.abs(p.x - cx))); z = clamp(z, cz - Math.max(10, Math.abs(p.z - cz)), cz + Math.max(10, Math.abs(p.z - cz)));
-    if (d > lim) { x = p.x - p.nx * lim; z = p.z - p.nz * lim; }
+    // (where the other side comes, as under a bridge, the two walls meet and there is no more below)
+    const x = p.x - p.nx * Math.min(d, p.room), z = p.z - p.nz * Math.min(d, p.room), up = j < 4 ? map.heightAt(clamp(p.x, 0, map.pxW), clamp(p.z, 0, map.pxH)) : 0;
+    if (inn > p.room) { let q = j; while (q > 1 && rows[q - 1][1] > p.room) q--; return [x, rows[q][0] * 0.9, z]; }
     const hang = j >= 5 ? (rng() < 0.3 ? -rng() * 70 : 0) : 0;
-    return [x, y + (j > 1 ? (col(i * 0.2, 9) - 0.5) * -y * 0.35 : 0) + hang, z];
+    return [x, y + up + (j > 1 ? (col(i * 0.2, 9) - 0.5) * -y * 0.35 : 0) + hang, z];
   }));
   const pos = [], cols = [];
   const c = new THREE.Color();
@@ -343,7 +420,7 @@ function models(th, key) {
       build([[rod, '#6b4630', 0, 10, 0, 4, 22, 4], [fir, d, 0, 27, 0, 14, 26, 14], [fir, f, 0, 44, 0, 10, 24, 10]]),
       build([[rod, '#7a5236', 0, 10, 0, 5.5, 22, 5.5], [lump, d, -9, 24, 2, 13, 11, 13], [lump, f, 5, 29, 0, 17, 14, 16], [lump, l, 1, 38, 5, 10, 8, 10, 0, 0, 0, 0.8]]),
     ],
-    small: [build([[lump, d, 0, 7, 0, 12, 9, 11], [lump, f, -4, 11, 4, 8, 7, 8, 0, 0, 0, 0.8]]), build([[rod, '#fff1dc', 0, 7, 0, 4, 14, 4], [lump, '#ff5b5b', 0, 15, 0, 11, 7.5, 11], [flat, '#ffffff', 4, 21, 5, 2.4, 1.6, 2.4, 0, 0, 0, 0], [flat, '#ffffff', -5, 20, 5, 2.2, 1.6, 2.2, 0, 0, 0, 0]])],
+    small: [build([[lump, d, 4, 7, -2, 10, 9, 10], [lump, l, -5, 6, 3, 8, 7, 8, 0, 0, 0, 0.8]]), build([[fir, f, 0, 11, 0, 9, 20, 9]]), build([[lump, d, 0, 7, 0, 12, 9, 11], [lump, f, -4, 11, 4, 8, 7, 8, 0, 0, 0, 0.8]]), build([[rod, '#fff1dc', 0, 7, 0, 4, 14, 4], [lump, '#ff5b5b', 0, 15, 0, 11, 7.5, 11], [flat, '#ffffff', 4, 21, 5, 2.4, 1.6, 2.4, 0, 0, 0, 0], [flat, '#ffffff', -5, 20, 5, 2.2, 1.6, 2.2, 0, 0, 0, 0]])],
   };
   if (key === 'strand') {
     const leaf = (a, tilt) => [flat, tilt ? '#4fb765' : '#3aa05a', Math.cos(a) * 12 + 4, 44 - tilt * 2, Math.sin(a) * 12, 13, 1.6, 4.4, 0, -a, -0.42 - tilt * 0.1, 1.4];
@@ -392,7 +469,7 @@ function smallThings(key) {
 
 /** Puts many copies of the models into the world, in squares, so that what is off the screen is not drawn. */
 class Planter {
-  constructor(world) { this.world = world; this.sets = new Map(); this.meshes = []; }
+  constructor(world, map) { this.map = map; this.world = world; this.sets = new Map(); this.meshes = []; }
   add(model, kind, x, z, s, ry, sy = s, tint = [1, 1, 1], small = false) {
     const key = Math.floor(x / 640) + ',' + Math.floor(z / 640);
     let m = this.sets.get(model);
@@ -406,7 +483,7 @@ class Planter {
     for (const [model, { kind, small, cells }] of this.sets) for (const list of cells.values()) {
       const n = list.length, body = new THREE.InstancedMesh(model.body, kind, n), line = model.line ? new THREE.InstancedMesh(model.line, kind === plantMat ? plantLine : outlineMat, n) : null;
       list.forEach(([x, z, s, sy, ry, tint], i) => {
-        M.compose(V.set(x, 0, z), Q.setFromEuler(E.set(0, ry, 0)), SC.set(s, sy, s));
+        M.compose(V.set(x, this.map.heightAt(x, z), z), Q.setFromEuler(E.set(0, ry, 0)), SC.set(s, sy, s));
         body.setMatrixAt(i, M); body.setColorAt(i, c.setRGB(tint[0], tint[1], tint[2]));
         if (line) line.setMatrixAt(i, M);
       });
@@ -417,7 +494,7 @@ class Planter {
 }
 
 function plant(r, game, key) {
-  const map = game.map, th = map.theme, set = models(th, key), rng = makeRng(map.w * 131 + map.h * 7), P = new Planter(r.world);
+  const map = game.map, th = map.theme, set = models(th, key), rng = makeRng(map.w * 131 + map.h * 7), P = new Planter(r.world, map);
   const at = (x, y) => (map.inBounds(x, y) ? map.tiles[y * map.w + x] : T_ROCK);
   const pick = (a) => a[Math.floor(rng() * a.length)];
   const grove = noise2(map.w + 3, 16);
@@ -426,7 +503,7 @@ function plant(r, game, key) {
   // Work through the tiles in a mixed order. In the middle of a clump a giant takes four tiles, around it stand
   // smaller ones of the same kind, and bushes grow at the edge.
   const tiles = [];
-  for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) if (at(x, y) === T_ROCK) tiles.push([x, y, rng()]);
+  for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) if (at(x, y) === T_ROCK && !map.marked[y * map.w + x]) tiles.push([x, y, rng()]);
   tiles.sort((a, b) => a[2] - b[2]);
   const used = new Set(), id = (x, y) => y * map.w + x;
   for (const [x, y] of tiles) {
@@ -434,7 +511,7 @@ function plant(r, game, key) {
     let near = 0;
     for (const [dx, dy] of DIRS8) if (at(x + dx, y + dy) === T_ROCK) near++;
     const g = grove(x / 5, y / 5), kindOf = (k) => set.big[Math.min(set.big.length - 1, Math.floor((g * 0.7 + k * 0.42) * set.big.length))];
-    const free4 = [[1, 0], [0, 1], [1, 1]].every(([a, b]) => at(x + a, y + b) === T_ROCK && !used.has(id(x + a, y + b)));
+    const free4 = [[1, 0], [0, 1], [1, 1]].every(([a, b]) => at(x + a, y + b) === T_ROCK && !map.marked[id(x + a, y + b)] && !used.has(id(x + a, y + b)));
     if (free4 && near >= 5 && rng() < 0.62) {
       for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) used.add(id(x + a, y + b));
       const s = 1.3 + rng() * 0.35, cx = (x + 1) * TILE, cz = (y + 1) * TILE;
@@ -456,6 +533,11 @@ function plant(r, game, key) {
     let k = rng() * total, m = small[0][0];
     for (const [mod, w] of small) { k -= w; if (k <= 0) { m = mod; break; } }
     P.add(m, key === 'grotte' ? gemMat : plantMat, x, z, 0.75 + rng() * 0.55, rng() * 6.28, undefined, undefined, true);
+  }
+  // beds: many of the same kind close together
+  if (small.length > 1) for (let i = 0; i < (map.w * map.h) / 130; i++) {
+    const cx = rng() * map.pxW, cz = rng() * map.pxH, m = small[1 + Math.floor(rng() * (small.length - 1))][0], r = 26 + rng() * 44;
+    for (let j = 0; j < r / 4; j++) { const a = rng() * 6.28, d = r * Math.sqrt(rng()), x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d * 0.8; if (at(Math.floor(x / TILE), Math.floor(z / TILE)) === T_GROUND) P.add(m, key === 'grotte' ? gemMat : plantMat, x, z, 0.8 + rng() * 0.6, rng() * 6.28, undefined, undefined, true); }
   }
   P.finish();
   return P.meshes;
@@ -483,10 +565,18 @@ export class Scenery {
   constructor(r, game) {
     const map = game.map, W = map.pxW, H = map.pxH, key = LOOK[map.themeKey] ? map.themeKey : 'eng', L = LOOK[key], rng = makeRng(map.w * 3 + map.h);
     this.look = L; this.game = game;
-    const outline = islandOutline(W, H, rng);
-    this.ground = buildGround(r, game, L, outline);
-    r.world.add(this.ground.mesh, buildCliff(outline, L, W, H, rng));
+    relief.uHgt.value = this.hgtTex = heightTexture(map); relief.uHgtSize.value.set(W, H);
+    const C = this.coast = coast(map);
+    this.ground = buildGround(r, game, L, C);
+    r.world.add(this.ground.mesh);
+    for (const l of C.loops) r.world.add(buildCliff(l, L, map, rng));
     this.plants = plant(r, game, key);
+    this.living = map.marks.map((m) => landmark(m, map));
+    const falls = waterfalls(map, C.loops, map.theme.waterLight), wild = life(map, key);
+    if (falls) { r.world.add(falls); this.living.push({ move: (t) => { falls.material.uniforms.t.value = t; } }); }
+    if (wild) this.living.push(wild);
+    for (const l of this.living) if (l.obj) r.world.add(l.obj);
+    this.wild = wild;
     this.floats = floaters(r, L, W, H, rng);
 
     const P = game.paint;
@@ -512,6 +602,7 @@ export class Scenery {
     time.value = now % 3600;
     const P = this.game.paint;
     this.sideT -= dt;
+    for (const l of this.living) if (l.move) l.move(now);
     if (P.dirty && now - (this.paintT || 0) > 0.08) { this.paintTex.needsUpdate = true; P.dirty = false; this.paintT = now; this.stale = true; }
     if (this.stale && this.sideT <= 0) { this.sides(); this.stale = false; this.sideT = 0.3; }
     for (const f of this.floats) { f.position.y = f.userData.y + Math.sin(now * f.userData.v + f.userData.p) * 9; f.rotation.y += dt * 0.05; }
@@ -519,13 +610,14 @@ export class Scenery {
   setQuality(q) {
     for (const m of this.plants) if (m.userData.small) m.visible = q > 0;
     for (const f of this.floats) f.visible = q > 0;
+    if (this.wild) this.wild.obj.visible = q > 0;
     const m = this.ground.mesh.material;
     m.defines = m.defines || {};
     if (q === 0) m.defines.LOW = 1; else delete m.defines.LOW;
     m.needsUpdate = true;
   }
   dispose() {
-    this.paintTex.dispose(); this.ownTex.dispose(); this.ground.u.uLand.value.dispose(); this.ground.mesh.geometry.dispose(); this.ground.mesh.material.dispose();
+    this.paintTex.dispose(); this.ownTex.dispose(); this.ground.u.uLand.value.dispose(); this.hgtTex.dispose(); this.coast.tex.dispose(); this.ground.mesh.geometry.dispose(); this.ground.mesh.material.dispose();
     for (const m of this.plants) m.dispose();
   }
 }

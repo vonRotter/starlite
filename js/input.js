@@ -61,7 +61,8 @@ class Input {
   // The renderer decides the view: K = ground units per screen pixel vertically
   // (larger than 1 when the camera is tilted).
   get K() { return this.R ? this.R.K : 1; }
-  toWorld(sx, sy) { return { x: this.cam.x + sx / this.cam.zoom, y: this.cam.y + (sy * this.K) / this.cam.zoom }; }
+  flat(sx, sy) { return { x: this.cam.x + sx / this.cam.zoom, y: this.cam.y + (sy * this.K) / this.cam.zoom }; }
+  toWorld(sx, sy) { const p = this.flat(sx, sy); if (this.R) p.y = this.R.onLand(p.x, p.y); return p; } // (hills)
   local(e, el) { const r = (el || this.canvas).getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
 
   bind() {
@@ -294,7 +295,7 @@ class Input {
     if (!this.enabled) return;
     e.preventDefault();
     const p = this.local(e);
-    const before = this.toWorld(p.x, p.y);
+    const before = this.flat(p.x, p.y);
     const z = clamp(this.cam.zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1), 0.55, 1.6);
     this.cam.zoom = z;
     this.cam.x = before.x - p.x / z;

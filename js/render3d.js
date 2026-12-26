@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from '../vendor/three/addons/RoomEnvironment.js';
 import { GEO, RIM_ORDER, mat, outlineMat, buildUnit, buildBuilding, buildCrystal, buildSpring } from './models3d.js';
-import { Scenery, LOOK, skyTexture } from './scenery3d.js';
+import { Scenery, LOOK, skyTexture, drape } from './scenery3d.js';
 
 const PITCH = (40 * Math.PI) / 180;
 const UNIT_SCALE = 1.6; // units are drawn larger than their collision size, so children can see who is who
@@ -34,8 +34,8 @@ function setupLook(renderer, scene) {
   return scene.environment;
 }
 
-const flatCircle = new THREE.CircleGeometry(1, 28).rotateX(-Math.PI / 2);
-const flatPlane = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+const flatCircle = new THREE.RingGeometry(0, 1, 40, 7).rotateX(-Math.PI / 2);
+const flatPlane = new THREE.PlaneGeometry(1, 1, 6, 6).rotateX(-Math.PI / 2);
 const ringGeo = new THREE.RingGeometry(0.82, 1, 48).rotateX(-Math.PI / 2);
 const thinRingGeo = new THREE.RingGeometry(0.97, 1, 96).rotateX(-Math.PI / 2);
 /** A round soft spot of light (or shade), and a round blob with a clear edge. */
@@ -65,7 +65,7 @@ const beamMat = (color, a) => new THREE.ShaderMaterial({
 });
 const tubeGeo = new THREE.CylinderGeometry(1, 1, 1, 24, 1, true).translate(0, 0.5, 0);
 const waveGeo = new THREE.RingGeometry(0.8, 1, 64).rotateX(-Math.PI / 2);
-const basicMat = (color, opacity) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false });
+const basicMat = (color, opacity) => drape(new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false }));
 
 class Renderer3D {
   static supported() { return webglSupported(); }
@@ -125,7 +125,7 @@ class Renderer3D {
     // Flat spots under the units: a glow on their own colour, a murky ring on the enemy's, and always a ring in the
     // team's colour. `far` is the round shade used when real shadows are switched off.
     const flatInst = (map, n, o) => {
-      const m = new THREE.InstancedMesh(flatPlane, new THREE.MeshBasicMaterial(Object.assign({ map, blending: THREE.CustomBlending, depthWrite: false }, o)), n);
+      const m = new THREE.InstancedMesh(flatPlane, drape(new THREE.MeshBasicMaterial(Object.assign({ map, blending: THREE.CustomBlending, depthWrite: false }, o))), n);
       m.setColorAt(0, new THREE.Color('#ffffff')); m.count = 0; m.frustumCulled = false; m.renderOrder = RIM_ORDER - 0.5; // (on the ground, under the white edges)
       this.fx.add(m);
       return m;
@@ -164,17 +164,25 @@ class Renderer3D {
 
   project(x, y, h = 0) {
     const c = this.cam;
+    h += this.game.map.heightAt(x, y);
     return { x: (x - c.x) * c.zoom, y: ((y - c.y) * SIN - h * COS) * c.zoom };
   }
 
   buildingScreenBox(b) {
     const S = b.size * TILE, c = this.cam;
     const v = this.views.get(b.id);
-    const h = v ? v.height : S * 0.7;
+    const h = v ? v.height : S * 0.7, up = this.game.map.heightAt(b.x, b.y), y = (at, k) => ((at - c.y) * SIN - (k + up) * COS) * c.zoom;
     return {
       x0: (b.x - S / 2 - c.x) * c.zoom, x1: (b.x + S / 2 - c.x) * c.zoom,
-      y0: this.project(b.x, b.y - S / 2, h).y, y1: this.project(b.x, b.y + S / 2, 0).y,
+      y0: y(b.y - S / 2, h), y1: y(b.y + S / 2, 0),
     };
+  }
+  /** The point on the land that is seen where flat ground would show (x, y0): on a hill it lies farther south. */
+  onLand(x, y0) {
+    const map = this.game.map; if (!map.hgt) return y0;
+    const k = COS / SIN; let y = y0 + HILL * k;
+    while (y > y0 && y - y0 > map.heightAt(x, y) * k) y -= 3;
+    return Math.max(y, y0);
   }
 
   resize(w, h) {
@@ -277,7 +285,9 @@ class Renderer3D {
   updateUnit(v, u, dt, dying) {
     const o = v.obj, P = v.parts, g = this.game, t = u.anim;
     const lift = u.air ? AIR_H + Math.sin(u.anim * 2 + u.id) * 2 : 0;
-    o.position.set(u.x, lift, u.y);
+    const land = g.map.heightAt(u.x, u.y);
+    v.land = v.land == null || !u.air ? land : v.land + (land - v.land) * Math.min(1, dt * 5); // (flyers rise and sink softly)
+    o.position.set(u.x, lift + v.land, u.y);
     // Face where we walk, or the enemy we are shooting at.
     let want = null;
     const dx = u.x - v.lx, dy = u.y - v.ly;
@@ -296,7 +306,7 @@ class Renderer3D {
     if (dying) {
       const k = dying.t / 0.7;
       o.rotation.z = -Math.min(1, dying.t / 0.25) * 1.45;
-      if (u.air) o.position.y = lift * (1 - k);
+      if (u.air) o.position.y = lift * (1 - k) + v.land;
       s = k > 0.55 ? 1 - (k - 0.55) / 0.45 : 1;
     }
     o.scale.setScalar(Math.max(0.01, s) * UNIT_SCALE);
@@ -319,7 +329,8 @@ class Renderer3D {
 
   updateBuilding(v, b, dt, now, dying) {
     const o = v.obj, P = v.parts, t = now + b.id;
-    o.position.set(b.x, 0, b.y);
+    const land = this.game.map.heightAt(b.x, b.y);
+    o.position.set(b.x, land, b.y);
     let sx = 1, sy = b.built < 1 ? 0.12 + 0.88 * b.built : 1;
     if (b.hitFlash > 0) sx = 1 + b.hitFlash * 0.5;
     if (dying) {
@@ -328,7 +339,7 @@ class Renderer3D {
       o.rotation.z = Math.sin(k * 25) * 0.05 * (1 - k);
     }
     o.scale.set(sx, sy, sx);
-    if (v.scaffold) { v.scaffold.visible = b.built < 1 && !dying; v.scaffold.position.set(b.x, v.height / 2, b.y); }
+    if (v.scaffold) { v.scaffold.visible = b.built < 1 && !dying; v.scaffold.position.set(b.x, land + v.height / 2, b.y); }
     if (P.spin) P.spin.rotation.y = t * 1.2;
     if (P.gear) P.gear.rotation.z = t * 1.5;
     if (P.flag) P.flag.rotation.y = Math.sin(t * 5) * 0.35;
@@ -361,7 +372,7 @@ class Renderer3D {
       const m = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 18), bubbleMat('#b9c4e4', 2.2, 0.1));
       m.renderOrder = 5;
       return { obj: m };
-    }, (w) => { const R = b.size * TILE * 0.74 * (1 + Math.max(0, 0.25 - (this.game.time - (b.wardT || -9))) * 0.3); w.obj.position.set(b.x, v.height * 0.32, b.y); w.obj.scale.set(R, Math.max(R * 0.9, v.height * 0.78), R); w.obj.material.uniforms.t.value = now; });
+    }, (w) => { const R = b.size * TILE * 0.74 * (1 + Math.max(0, 0.25 - (this.game.time - (b.wardT || -9))) * 0.3); w.obj.position.set(b.x, land + v.height * 0.32, b.y); w.obj.scale.set(R, Math.max(R * 0.9, v.height * 0.78), R); w.obj.material.uniforms.t.value = now; });
   }
 
   sync(dt) {
@@ -387,7 +398,7 @@ class Renderer3D {
     for (const r of g.resources) {
       const v = this.views.get(r.id) || this.makeView(r);
       seen.add(r.id);
-      v.obj.position.set(r.x, 0, r.y);
+      v.obj.position.set(r.x, g.map.heightAt(r.x, r.y), r.y);
       v.obj.scale.setScalar(0.55 + 0.45 * (r.amount / r.max));
     }
     for (const [id, v] of this.views) if (!seen.has(id)) this.dropView(id, v);
@@ -416,13 +427,13 @@ class Renderer3D {
     for (const p of g.springs) {
       const col = p.owner >= 0 ? g.teams[p.owner].color : null;
       this.sprite('spring' + p.id, buildSpring, (v) => {
-        v.obj.position.set(p.x, 0, p.y);
+        v.obj.position.set(p.x, g.map.heightAt(p.x, p.y), p.y);
         v.pool.color.set(col ? col.main : '#cfd6ea'); v.pool.emissive.set(col ? col.main : '#8f97b5');
         const k = (now * 0.9 + p.id) % 1;
         v.blob.position.y = 12 + Math.sin(now * 3 + p.id) * 2 + (col ? 4 : 0); v.blob.scale.setScalar((col ? 9 : 6) * (1 + Math.sin(k * 6.28) * 0.1));
       });
       this.groundRing('sr' + p.id, p.x, p.y, p.r, col ? col.main : '#ffffff', col ? 0.9 : 0.65);
-      if (col) this.sprite('beam' + p.id, () => ({ obj: new THREE.Mesh(tubeGeo, beamMat(col.main, 0.5)) }), (v) => { v.obj.position.set(p.x, 9, p.y); v.obj.scale.set(17, 105, 17); v.obj.material.uniforms.c.value.set(col.main); v.obj.material.uniforms.a.value = 0.42 + Math.sin(now * 2 + p.id) * 0.1; });
+      if (col) this.sprite('beam' + p.id, () => ({ obj: new THREE.Mesh(tubeGeo, beamMat(col.main, 0.5)) }), (v) => { v.obj.position.set(p.x, 9 + g.map.heightAt(p.x, p.y), p.y); v.obj.scale.set(17, 105, 17); v.obj.material.uniforms.c.value.set(col.main); v.obj.material.uniforms.a.value = 0.42 + Math.sin(now * 2 + p.id) * 0.1; });
       if (Math.random() < (col ? 0.3 : 0.08) && g.effects.length < 500 && !g.over) g.effects.push({ type: 'particle', x: p.x + (Math.random() - 0.5) * 14, y: p.y + (Math.random() - 0.5) * 14, z: 18, vx: (Math.random() - 0.5) * 50, vy: (Math.random() - 0.5) * 50, vz: 110 + Math.random() * 60, color: col ? col.main : '#ffffff', size: 2 + Math.random() * 1.6, t: 0, life: 0.75 });
     }
     // Rain clouds: a bank of cloud high up, its shade with a clear edge on the ground, and the rain between them.
@@ -438,7 +449,7 @@ class Renderer3D {
         }
         return { obj: grp };
       }, (v) => { v.obj.position.set(c.x, 0, c.y); v.obj.children.forEach((b, i) => { b.position.y = b.userData.y + Math.sin(now * 0.8 + i) * 4; }); });
-      this.sprite('shade' + c.id, () => { const m = new THREE.Mesh(flatPlane, new THREE.MeshBasicMaterial({ map: spots.halo, color: '#26315f', transparent: true, opacity: 0.45, depthWrite: false })); m.renderOrder = 2; return { obj: m }; }, (v) => { v.obj.position.set(c.x, 1.4, c.y); v.obj.scale.set(c.r * 2.3, 1, c.r * 2.3); });
+      this.sprite('shade' + c.id, () => { const m = new THREE.Mesh(flatPlane, drape(new THREE.MeshBasicMaterial({ map: spots.halo, color: '#26315f', transparent: true, opacity: 0.45, depthWrite: false }))); m.renderOrder = 2; return { obj: m }; }, (v) => { v.obj.position.set(c.x, 1.4, c.y); v.obj.scale.set(c.r * 2.3, 1, c.r * 2.3); });
       const k = this.quality ? 90 : 40;
       for (let i = 0; i < k && n < 700; i++) {
         const a = i * 2.4 + c.id, d = c.r * Math.sqrt((i + 0.5) / k), f = (now * 2.1 + i * 0.37) % 1;
@@ -473,7 +484,7 @@ class Renderer3D {
       const hole = new THREE.Mesh(new THREE.CircleGeometry(42, 24), new THREE.MeshBasicMaterial({ color: '#6fe9ff' })); hole.scale.y = 1.15; hole.position.set(0, 6, -28); grp.add(hole);
       const beam = new THREE.Mesh(tubeGeo, beamMat('#8ff0ff', 0.4)); beam.scale.set(48, 170, 48); grp.add(beam);
       return { obj: grp };
-    }, (v) => v.obj.position.set(g.goal.x, 0, g.goal.y));
+    }, (v) => v.obj.position.set(g.goal.x, g.map.heightAt(g.goal.x, g.goal.y), g.goal.y));
     // Rings of light that run out over the ground
     let w = 0;
     for (const e of g.effects) {
@@ -508,7 +519,7 @@ class Renderer3D {
         for (let i = 0; i < 4; i++) { const f = (now * 0.5 + i * 0.27) % 1, a = i * 2.4 + Math.floor(now * 0.5 + i * 0.27) * 1.9, d = z.r * 0.7 * ((i * 0.37 + 0.3) % 1); this.groundRing(id + 'b' + i, z.x + Math.cos(a) * d, z.y + Math.sin(a) * d, 2 + f * 9 * end, C.light, 0.9 * (1 - f), ringGeo, 2); }
       }
     }
-    for (const u of g.units) if (u.bubble > 0) this.sprite('bub' + u.id, () => { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), bubbleMat('#a8f0ff', 1.3, 0.3)); m.renderOrder = 5; return { obj: m }; }, (v) => { const R = u.radius * 1.95 * (u.bubbleT < 1 ? 0.96 + 0.05 * Math.sin(now * 30) : 1); v.obj.position.set(u.x, (u.air ? AIR_H : 0) + u.radius, u.y); v.obj.scale.setScalar(R); v.obj.material.uniforms.t.value = now; });
+    for (const u of g.units) if (u.bubble > 0) this.sprite('bub' + u.id, () => { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), bubbleMat('#a8f0ff', 1.3, 0.3)); m.renderOrder = 5; return { obj: m }; }, (v) => { const R = u.radius * 1.95 * (u.bubbleT < 1 ? 0.96 + 0.05 * Math.sin(now * 30) : 1); v.obj.position.set(u.x, (u.air ? AIR_H : 0) + u.radius + g.map.heightAt(u.x, u.y), u.y); v.obj.scale.setScalar(R); v.obj.material.uniforms.t.value = now; });
     if (!st.trick || !st.trick.us.length || g.player < 0) return;
     const { T, us } = st.trick, near = us.reduce((a, b) => (dist2(b.x, b.y, st.trick.x, st.trick.y) < dist2(a.x, a.y, st.trick.x, st.trick.y) ? b : a)), C = g.teams[g.player].color;
     const d = dist(near.x, near.y, st.trick.x, st.trick.y) || 1, dx = (st.trick.x - near.x) / d, dy = (st.trick.y - near.y) / d;
@@ -586,7 +597,7 @@ class Renderer3D {
         this.fx.add(this.ghost);
       }
       this.ghost.visible = true;
-      this.ghost.position.set(cx, 0, cz);
+      this.ghost.position.set(cx, g.map.heightAt(cx, cz), cz);
       if (BUILDINGS[gh.type].isBase) {
         for (const e of g.freeExpansions()) {
           const m = this.pooled(this.expMarks, flatPlane, ei++);
@@ -628,7 +639,8 @@ class Renderer3D {
     let n = 0;
     for (const p of g.projectiles) {
       if (n >= this.projMesh.instanceMatrix.count) break;
-      P.set(p.x, p.z, p.y); S.setScalar(p.size * 1.15);
+      if (g.map.hgt) { if (p.h0 == null) p.h0 = g.map.heightAt(p.sx, p.sy); const k = Math.min(1, dist(p.x, p.y, p.tx, p.ty) / p.total); p.h = p.h0 * k + g.map.heightAt(p.tx, p.ty) * (1 - k); }
+      P.set(p.x, p.z + (p.h || 0), p.y); S.setScalar(p.size * 1.15);
       M.compose(P, Q, S);
       this.projMesh.setMatrixAt(n, M);
       this.projMesh.setColorAt(n, C.set(p.color));
@@ -646,7 +658,7 @@ class Renderer3D {
       const k = e.t / e.life;
       // drops stretch while they fly and flatten where they land
       const land = e.z <= 1.5 ? 1 : 0;
-      P.set(e.x, e.z + 1, e.y); S.setScalar(e.size * (1 - k * k * 0.8)); S.x *= 1 + land * 0.6; S.z *= 1 + land * 0.6; S.y *= land ? 0.35 : 1.15;
+      P.set(e.x, e.z + 1 + g.map.heightAt(e.x, e.y), e.y); S.setScalar(e.size * (1 - k * k * 0.8)); S.x *= 1 + land * 0.6; S.z *= 1 + land * 0.6; S.y *= land ? 0.35 : 1.15;
       M.compose(P, Q, S);
       this.partMesh.setMatrixAt(n, M);
       this.partMesh.setColorAt(n, C.set(e.color));

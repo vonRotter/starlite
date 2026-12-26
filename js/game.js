@@ -105,6 +105,8 @@ class Game {
     if (!def.requires || this.hasBuilt(team, def.requires)) return null;
     return BUILDINGS[def.requires].name;
   }
+  /** A shot from below at somebody who stands on high ground does less. */
+  uphill(src, t) { return !this.map.hgt || src.air || t.air || src.def.attack === 'melee' || !this.map.isHigh(t.x, t.y) || this.map.isHigh(src.x, src.y) ? 1 : HILL_SHOT; }
   dmgMult(team) { return 1 + UPGRADE_DMG * this.teams[team].up.dmg; }
   armorMult(team) { return 1 - UPGRADE_ARMOR * this.teams[team].up.armor; }
   // Free expansion spots (no building on them yet).
@@ -534,6 +536,7 @@ class Game {
     const d = BUILDINGS[type], s = d.size;
     if (tx < 0 || ty < 0 || tx + s > this.map.w || ty + s > this.map.h) return TR('Utenfor kartet.');
     if (!this.map.areaFree(tx, ty, s, s)) return TR('Det er ikke plass her.');
+    if (!this.map.areaFlat(tx, ty, s, s)) return TR('Bygninger må stå på flat, tørr bakke.');
     const cx = (tx + s / 2) * TILE, cy = (ty + s / 2) * TILE;
     const rect = [tx, ty, tx + s - 1, ty + s - 1];
     // Keep a gap to the crystals so workers can reach them.
@@ -938,7 +941,7 @@ class Game {
     const sx = src.x, sy = src.y, sz = this.muzzleH(src), tz = this.hitH(t);
     if (src.kind === 'building') src.aim = Math.atan2(t.y - sy, t.x - sx);
     // On the enemy's colour you slip and slide, and hit 20 % weaker.
-    const dmg = d.dmg * (src.kind === 'unit' ? this.dmgMult(src.team) * (this.groundOf(src) < 0 ? PAINT.foeDmg : 1) : 1);
+    const dmg = d.dmg * (src.kind === 'unit' ? this.dmgMult(src.team) * (this.groundOf(src) < 0 ? PAINT.foeDmg : 1) : 1) * this.uphill(src, t);
     if (d.attack === 'melee') {
       this.damage(t, dmg, src);
       if (d.splash) {

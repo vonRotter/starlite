@@ -209,7 +209,10 @@ class HUD {
   groundIcon(on) { return `<img src="${Art.groundIcon(on)}" alt="">`; }
   // What the ground does for this unit right now.
   groundChip(u) {
-    const g = this.game, on = g.groundOf(u);
+    const g = this.game, on = g.groundOf(u), up = !u.air && g.map.isHigh(u.x, u.y) ? `<p><span class="ground good">▲ ${TR('Står høyt: skudd nedenfra gjør mindre')}</span></p>` : '';
+    return up + this.paintChip(u, on);
+  }
+  paintChip(u, on) {
     if (u.air) return `<p><span class="ground">${TR('Flyr: malingen betyr ingenting her oppe')}</span></p>`;
     if (on > 0) return `<p><span class="ground good">${this.groundIcon(1)}${TR('På egen farge: raskere, tåler mer, og blir frisk')}</span></p>`;
     if (on < 0) return `<p><span class="ground bad">${this.groundIcon(-1)}${TR('På fiendens farge: tregere og svakere')}</span></p>`;

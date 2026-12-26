@@ -1,38 +1,39 @@
 'use strict';
 // Tile map, map generation and A* path finding.
 
-const T_GROUND = 0, T_ROCK = 1, T_WATER = 2;
+// T_VOID: nothing, the island ends here. T_CLIFF: the rim of high ground. T_SHOAL: shallow water, one can wade there, but no paint sticks.
+const T_GROUND = 0, T_ROCK = 1, T_WATER = 2, T_VOID = 3, T_CLIFF = 4, T_SHOAL = 5;
 
 const THEMES = {
   eng: {
     name: 'Blomsterenga', ground: ['#a8e67f', '#9fdd76'], patch: '#b9ef93',
     obstacle: 'tree', obstacleFill: '#3fae4a', obstacleLight: '#6fd36a', obstacleDark: '#25733a',
     water: '#45c4ff', waterLight: '#a6e6ff', deco: ['flower', 'flower', 'tuft', 'pebble'],
-    decoColors: ['#ff6fb5', '#ffe14d', '#ffffff', '#b48cff'], lakeChance: 0.3,
+    decoColors: ['#ff6fb5', '#ffe14d', '#ffffff', '#b48cff'], lakeChance: 0.3, trail: '#e8cf94', zones: ['#7fd062', '#c8ef7d'],
   },
   skog: {
     name: 'Summeskogen', ground: ['#8fd27a', '#86c972'], patch: '#a1dc8a',
     obstacle: 'tree', obstacleFill: '#2f9a48', obstacleLight: '#5cc463', obstacleDark: '#1c5f30',
     water: '#3fb8f0', waterLight: '#9fe0ff', deco: ['mushroom', 'tuft', 'tuft', 'flower'],
-    decoColors: ['#ff5b5b', '#ffd34d', '#ffffff'], lakeChance: 0.15, density: 0.11,
+    decoColors: ['#ff5b5b', '#ffd34d', '#ffffff'], lakeChance: 0.15, density: 0.11, trail: '#c9a672', zones: ['#64b562', '#a9d873'],
   },
   grotte: {
     name: 'Krystallgrotta', ground: ['#c7b6ee', '#bdabe6'], patch: '#d6c9f5',
     obstacle: 'rock', obstacleFill: '#7b6aa8', obstacleLight: '#a596d0', obstacleDark: '#4b3f73',
     water: '#5ad1ff', waterLight: '#c3f0ff', deco: ['gem', 'pebble', 'gem'],
-    decoColors: ['#7ff0e5', '#ff9fd2', '#ffe980'], lakeChance: 0.2,
+    decoColors: ['#7ff0e5', '#ff9fd2', '#ffe980'], lakeChance: 0.2, trail: '#f6ecff', zones: ['#93b4ee', '#e7a8e0'],
   },
   sky: {
     name: 'Skyøya', ground: ['#e4ecff', '#dbe5fb'], patch: '#f2f6ff',
     obstacle: 'cloud', obstacleFill: '#ffffff', obstacleLight: '#ffffff', obstacleDark: '#aab6d6',
     water: '#8fd5ff', waterLight: '#d6f1ff', deco: ['star', 'pebble'],
-    decoColors: ['#ffe14d', '#ff9fd2', '#93b3ff'], lakeChance: 0.45,
+    decoColors: ['#ffe14d', '#ff9fd2', '#93b3ff'], lakeChance: 0.45, trail: '#fffaf0', zones: ['#c3d2ff', '#ffd9ee'],
   },
   strand: {
     name: 'Solstranda', ground: ['#ffe7a3', '#fbe099'], patch: '#fff0c4',
     obstacle: 'rock', obstacleFill: '#c9a27a', obstacleLight: '#e5c49f', obstacleDark: '#8a6a4a',
     water: '#33c7e8', waterLight: '#a8f0ff', deco: ['shell', 'pebble', 'star'],
-    decoColors: ['#ff8fa8', '#ffffff', '#ffb36b'], lakeChance: 0.55,
+    decoColors: ['#ff8fa8', '#ffffff', '#ffb36b'], lakeChance: 0.55, trail: '#d9ac68', zones: ['#f3c877', '#d9dc8c'],
   },
 };
 
@@ -46,6 +47,8 @@ class GameMap {
     this.tiles = new Uint8Array(w * h);
     this.occ = new Uint16Array(w * h); // buildings and crystals standing on the tile
     this.decos = [];
+    this.marks = []; this.marked = new Uint8Array(w * h); this.trails = []; // landmarks, the tiles they stand on, and paths (js/layouts.js)
+    this.high = null; this.ramp = null; this.hgt = null; // hills
     this.pxW = w * TILE; this.pxH = h * TILE;
     // A* scratch space, reused between searches
     const n = w * h;
@@ -57,11 +60,25 @@ class GameMap {
     this.heap = new MinHeap();
   }
   inBounds(tx, ty) { return tx >= 0 && ty >= 0 && tx < this.w && ty < this.h; }
-  terrainOpen(tx, ty) { return this.inBounds(tx, ty) && this.tiles[ty * this.w + tx] === T_GROUND; }
+  terrainOpen(tx, ty) { return this.inBounds(tx, ty) && this.tiles[ty * this.w + tx] % T_SHOAL === T_GROUND; }
+  /** Does paint stick here? */
+  dry(tx, ty) { return this.inBounds(tx, ty) && this.tiles[ty * this.w + tx] === T_GROUND; }
+  /** How high the land is at a point, in px. */
+  heightAt(x, y) {
+    if (!this.hgt) return 0;
+    const W = this.hgtW, H = this.hgtH, X = clamp(x / 8 - 0.5, 0, W - 1.001), Y = clamp(y / 8 - 0.5, 0, H - 1.001), i = Math.floor(X), j = Math.floor(Y), a = X - i, b = Y - j, g = this.hgt, k = j * W + i;
+    return (g[k] * (1 - a) + g[k + 1] * a) * (1 - b) + (g[k + W] * (1 - a) + g[k + W + 1] * a) * b;
+  }
+  isHigh(x, y) { return !!this.hgt && this.heightAt(x, y) > HILL * 0.7; }
+  /** Room for a building: open, and all of it on the same level (not on a ramp, not in the water). */
+  areaFlat(tx, ty, w, h) {
+    for (let y = ty; y < ty + h; y++) for (let x = tx; x < tx + w; x++) if (!this.dry(x, y) || (this.ramp && this.ramp[y * this.w + x] >= 0)) return false;
+    return true;
+  }
   walkable(tx, ty) {
     if (!this.inBounds(tx, ty)) return false;
     const i = ty * this.w + tx;
-    return this.tiles[i] === T_GROUND && this.occ[i] === 0;
+    return this.tiles[i] % T_SHOAL === T_GROUND && this.occ[i] === 0;
   }
   walkablePx(x, y) { return this.walkable(Math.floor(x / TILE), Math.floor(y / TILE)); }
   occupy(tx, ty, w, h, delta) {
@@ -203,9 +220,10 @@ function generateMap(opts) {
   const rng = makeRng(seed * 7919 + 13);
   const map = new GameMap(w, h, theme);
   const centers = bases.map((b) => ({ x: b.tx + 2, y: b.ty + 2 }));
-  const clear = centers.map((c) => ({ x: c.x, y: c.y, r: 9.5 }))
+  const lay = opts.layout && LAYOUTS[opts.layout] ? LAYOUTS[opts.layout] : null, starts = (opts.bases || []).length;
+  const clear = centers.map((c, i) => ({ x: c.x, y: c.y, r: !lay ? 9.5 : i < starts ? 8.6 : 7 }))
     .concat(fields.map((f) => ({ x: f.tx + 1, y: f.ty + 1, r: 5 })))
-    .concat(springs.map((p) => ({ x: p.tx + 0.5, y: p.ty + 0.5, r: 4.2 })))
+    .concat(springs.map((p) => ({ x: p.tx + 0.5, y: p.ty + 0.5, r: lay ? 3.4 : 4.2 })))
     .concat(opts.clear || []);
   const isClear = (x, y) => clear.some((c) => (x - c.x) ** 2 + (y - c.y) ** 2 < c.r * c.r);
 
@@ -229,20 +247,25 @@ function generateMap(opts) {
     return targets.every((t) => seen[t.y * w + t.x]);
   };
 
+  if (lay) layLand(map, opts.layout, rng, isClear);
   // Rivers and other shapes a mission wants: carve(x, y) gives a tile type or null.
   if (opts.carve) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const t = opts.carve(x, y); if (t != null) map.tiles[y * w + x] = t; }
 
-  const blobCount = Math.floor((w * h * density) / 9);
+  const blobCount = Math.floor((w * h * (lay ? lay.blobs / 2 : density)) / 9);
   for (let i = 0; i < blobCount; i++) {
     const cx = 2 + rng() * (w - 4), cy = 2 + rng() * (h - 4);
     const type = rng() < th.lakeChance ? T_WATER : T_ROCK;
-    const r = 1.2 + rng() * (type === T_WATER ? 2.6 : 2.0);
+    const r = lay ? 1 + rng() * 1.1 : 1.2 + rng() * (type === T_WATER ? 2.6 : 2.0);
     const changed = [];
     for (let y = Math.floor(cy - r - 1); y <= cy + r + 1; y++) {
       for (let x = Math.floor(cx - r - 1); x <= cx + r + 1; x++) {
         if (!map.inBounds(x, y) || isClear(x, y)) continue;
         const d = Math.sqrt((x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2) + (rng() - 0.5) * 0.9;
-        if (d < r && map.tiles[y * w + x] === T_GROUND) { map.tiles[y * w + x] = type; changed.push(y * w + x); }
+        if (!(d < r)) continue;
+        for (const [a, b] of lay ? [[x, y], [w - 1 - x, h - 1 - y]] : [[x, y]]) { // (in a layout both sides get the same)
+          const i = b * w + a;
+          if (map.tiles[i] === T_GROUND && !isClear(a, b) && !(map.high && (map.ramp[i] >= 0 || (type === T_WATER && map.high[i])))) { map.tiles[i] = type; changed.push(i); }
+        }
       }
     }
     if (!connected()) for (const c of changed) map.tiles[c] = T_GROUND;
@@ -250,7 +273,7 @@ function generateMap(opts) {
   // Remove lonely single obstacle tiles; they look odd.
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const t = map.tiles[y * w + x];
-    if (t === T_GROUND) continue;
+    if (t !== T_ROCK && t !== T_WATER) continue;
     let same = 0;
     for (let k = 0; k < 4; k++) if (map.inBounds(x + DIRS8[k][0], y + DIRS8[k][1]) && map.tiles[(y + DIRS8[k][1]) * w + x + DIRS8[k][0]] === t) same++;
     if (same === 0) map.tiles[y * w + x] = T_GROUND;
@@ -302,6 +325,11 @@ function generateMap(opts) {
     });
   }
   map.expansions = expansions;
+  if (lay) {
+    const P = (c) => ({ x: (c.x + 0.5) * TILE, y: (c.y + 0.5) * TILE }), H = centers.slice(0, 2).map(P), S = springs.map((p) => P({ x: p.tx, y: p.ty }));
+    const near = (p) => { const d = H.map((q) => dist(p.x, p.y, q.x, q.y)); return Math.abs(d[0] - d[1]) < 60 ? H : [H[d[0] < d[1] ? 0 : 1]]; };
+    if (H.length > 1) layTrails(map, [[H[0], H[1]], ...[...centers.slice(starts).map(P), ...S].flatMap((p) => near(p).map((q) => [q, p]))]);
+  }
   return { map, crystals };
 }
 
