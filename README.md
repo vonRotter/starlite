@@ -39,6 +39,7 @@ There are two control styles. Switch between them with **Styring** in the main m
 | Control groups | `Ctrl`+`1`–`9` saves the selection, `Shift`+number adds to a group, the number selects it, and pressing it twice jumps the camera to it. |
 | Buttons | Every command button shows its letter hotkey, for example `B` for a base. |
 | Paint here | `M`, then left click: the selected units colour a circle. Only painters can paint over the enemy's colour. |
+| Tricks | `T` (the second fighter's) or `R` (the giant's), then left click where. The nearest one that is ready does it. |
 | Rally point | Right click with a production building selected. |
 
 **Simple controls** (for young children): left click on the ground moves and fights on the way, right click is a plain move, **Løp hit** walks without fighting, and `1`–`9` press the command buttons.
@@ -68,6 +69,19 @@ There are two control styles. Switch between them with **Styring** in the main m
 - Each people has its own tie to paint: the Summerne heal everywhere (best at home, also in a fight), the Krystallvokterne's shields charge everywhere except on the enemy's colour, and the Stjernevennene's Rullebil makes the widest roads.
 
 The computer plays by the same rules and knows them, better at the harder levels (see the top of `js/ai.js`).
+
+**Tricks** are what a player gets good at with the hands (`js/tricks.js`). The second fighter and the giant of each people have one each. A star over the unit and a gold rim on the button say that it is ready:
+
+| People | `T` | `R` |
+| --- | --- | --- |
+| Stjernevennene | Rullebil: **Full gass** rolls straight ahead, paints a wide road, and knocks people aside | Malerrobot: **Malingsregn** splashes down in a circle, hits flyers too |
+| Summerne | Spyttsnegl: **Slimpytt**, a puddle that enemies wade slowly through | Kjempebille: **Hornstorm** charges and knocks over everyone in the way |
+| Krystallvokterne | Glimtskytter: **Glimt**, everyone picked jumps a little way at once | Lyskjempe: **Lysboble**, friends close by get a bubble that takes the next hits |
+| Gråskodda | Gråbot: **Gråsuppe**, a puddle that slows | Tordensky: **Lynnedslag**, lightning in a circle |
+
+- A trick charges by itself, 70 % faster on your own colour and half as fast on the enemy's.
+- Whatever lands shows where first: a circle or a strip that fills up, red when it is the enemy's. Whoever walks out of it is not hit. Your own units do not walk out by themselves, unless the extra help of a mission is on.
+- The computer uses tricks from *lett* and up, more often and better aimed at the harder levels, and steps out of yours more often too.
 
 ## The four peoples
 
@@ -125,6 +139,7 @@ js/data.js        factions, units, buildings, difficulties
 js/map.js         map generation and A* path finding
 js/paint.js       the paint layer and coverage tracking
 js/game.js        simulation: units, combat, gathering, objectives
+js/tricks.js      tricks: what they do, where they land, how the computer uses and dodges them, their pictures
 js/ai.js          computer opponent
 js/models3d.js    glossy 3D models (three.js)
 js/scenery3d.js   the land in 3D: ground, wet paint, water, island edge, trees, light for each region
@@ -166,6 +181,7 @@ node tests/lang.js    # every screen in English: fails on any Norwegian left; Co
 node tests/island.js  # what Couch Party Island hears: missions won, written once
 node tests/voice.js   # read-aloud speaks only with a voice for the language
 node tests/paint.js   # every paint rule, painters, springs, rain, and the same army on three grounds
+node tests/tricks.js    # each trick, charging, stepping out, the computer's use of them, buttons and keys
 node tests/missions.js  # each mission's own rule, old saves, extra help, and the detail levels
 node tests/stars.js     # the stars of every mission, what is kept, and the colours they bring
 node tests/campaign.js 1,2 5  # stand-in players play missions 1 and 2 five times each (default: all, three times)
@@ -197,6 +213,17 @@ Measured with the tests above, before and after paint began to decide fights.
 | Gråskodda | 40 % | 48 % | 44 % |
 
 No people leaves 35–65 % on any of the five maps. Two levers matter: strength decides at *middels*, where crystals are short, and build time at *vanskelig*, where they are not.
+
+**With tricks** (AI against AI, Blomsterenga, 40 games a pairing, 120 a people):
+
+| | *middels* | *vanskelig*, no tricks | *vanskelig* |
+| --- | --- | --- | --- |
+| Stjernevennene | 51 % | 46 % | 41 % |
+| Summerne | 54 % | 53 % | 56 % |
+| Krystallvokterne | 48 % | 55 % | 57 % |
+| Gråskodda | 48 % | 47 % | 47 % |
+
+How much they matter: at *middels*, a side that uses tricks as the hardest level does wins 64 % against the same side without any (96 games), and 58 % against one that uses them as *lett* does.
 
 **The missions** (wins of the stand-in players; *weak* and *average* are the AI at *lett* and *middels*):
 

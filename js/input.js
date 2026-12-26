@@ -7,6 +7,7 @@
 //  - right click on a colour spring (or M, then left click): colour the ground there
 //  - Q attack-move (then left click), X stop, H hold position, Shift queues orders
 //  - Ctrl+1-9 make a control group, 1-9 select it (press twice to jump to it)
+//  - T and R do tricks (js/tricks.js): press, then left click where
 //  - every command button has a letter hotkey shown on it
 //
 // Simple mode (this.sc = false), for young children
@@ -29,7 +30,7 @@ class Input {
     this.game = null; this.cam = null; this.hud = null;
     this.enabled = false;
     this.sc = true;
-    this.mode = null; // {type:'build', what} | {type:'move'} | {type:'attack'} | {type:'paint'} | {type:'rally'}
+    this.mode = null; // {type:'build', what} | {type:'move'} | {type:'attack'} | {type:'paint'} | {type:'rally'} | {type:'trick', what}
     this.pointers = new Map();
     this.drag = null;
     this.pan = null;
@@ -327,6 +328,7 @@ class Input {
       if (m.type === 'build') { this.tryPlace(w.x, w.y, shift); return; }
       if (m.type === 'attack') { this.attackClick(w.x, w.y, ent, shift); return; }
       if (m.type === 'move') { if (!shift) this.setMode(null); this.command(w.x, w.y, ent, { moveOnly: true, queue: shift }); return; }
+      if (m.type === 'trick') { this.trickClick(w.x, w.y, shift); return; }
       if (m.type === 'paint') { this.paintClick(w.x, w.y, ent, shift); return; }
       if (m.type === 'rally') { this.setMode(null); this.setRally(w.x, w.y, ent); return; }
     }
@@ -375,6 +377,21 @@ class Input {
     else g.cmdMove(fighters, x, y, true, queue);
     g.effects.push({ type: 'ring', x, y, t: 0, life: 0.5, color: '#ff4d4d' });
     Sound.play('order');
+  }
+
+  // A trick (js/tricks.js): press its key, then point. One that needs no pointing happens at once.
+  startTrick(id) {
+    const g = this.game, T = TRICKS[id];
+    if (this.mode && this.mode.type === 'trick' && this.mode.what === id) { this.setMode(null); return; }
+    const us = g.trickUnits(this.ownSelectedUnits(), id);
+    if (T.kind === 'bubble' || !us.some((u) => g.trickReady(u))) { this.trickAt(id, 0, 0); return; }
+    this.setMode({ type: 'trick', what: id });
+  }
+  trickClick(x, y, keep) { const id = this.mode.what; if (!keep) this.setMode(null); this.trickAt(id, x, y); }
+  trickAt(id, x, y) {
+    const g = this.game, err = g.cmdTrick(this.ownSelectedUnits(), id, x, y);
+    if (err) { g.msg(err); Sound.play('error'); } else Sound.play('order');
+    this.hud.dirty = true;
   }
 
   // "Mal her" (M in StarCraft mode): the selected units colour the ground in a circle.
@@ -471,6 +488,7 @@ class Input {
       }
       if (code === 'KeyX') { g.cmdStop(this.ownSelectedUnits()); this.hud.dirty = true; return; }
       if (code === 'KeyH') { g.cmdHold(this.ownSelectedUnits()); this.hud.dirty = true; return; }
+      if (code === 'KeyT' || code === 'KeyR') { const c = this.hud.cmdList.find((q) => q.trick && q.key === code[3]); if (c) { c.fn(); return; } }
       const letter = /^Key([A-Z])$/.exec(code);
       if (letter) this.hud.hotkeyLetter(letter[1]);
     } else if (digit) {
@@ -516,6 +534,7 @@ class Input {
   viewState() {
     const st = { hover: this.hover, ghost: null, box: null, brush: null };
     if (this.mode && this.mode.type === 'paint' && this.mouse.in) st.brush = { x: this.mouse.wx, y: this.mouse.wy, r: PAINT.order };
+    if (this.mode && this.mode.type === 'trick' && this.mouse.in) st.trick = { T: TRICKS[this.mode.what], x: this.mouse.wx, y: this.mouse.wy, us: this.game.trickUnits(this.ownSelectedUnits(), this.mode.what).filter((u) => this.game.trickReady(u)) };
     if (this.mode && this.mode.type === 'build' && this.mouse.in) {
       const s = BUILDINGS[this.mode.what].size;
       const tx = Math.round(this.mouse.wx / TILE - s / 2), ty = Math.round(this.mouse.wy / TILE - s / 2);

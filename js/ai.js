@@ -7,7 +7,8 @@
 //  - it makes a few painters and sends them to the colour springs,
 //  - it lets you come to its own colour instead of running out to meet you,
 //  - before an attack the painters colour a place near the target, where the army gathers,
-//  - tired units walk home to their own colour and rest.
+//  - tired units walk home to their own colour and rest,
+//  - it does tricks where many stand together, and steps out of yours (js/tricks.js).
 
 class AI {
   // opts: { attack: bool, build: bool, firstAttack: s, wave: n, unitMix: {type: weight} }
@@ -35,6 +36,8 @@ class AI {
     this.expandAt = this.opts.expandAt != null ? this.opts.expandAt : expand[0];
     this.maxBases = this.opts.maxBases != null ? this.opts.maxBases : expand[1];
     this.paint = this.opts.paint != null ? this.opts.paint : this.diff.paint || 0;
+    this.tricks = this.opts.tricks != null ? this.opts.tricks : this.diff.tricks || 0; // (js/tricks.js)
+    this.trickT = Math.random();
     this.op = null; // the attack being prepared: { x, y, tgt, t, units }
     this.research = this.opts.research != null ? this.opts.research : diffKey === 'middels' || diffKey === 'vanskelig';
   }
@@ -42,6 +45,7 @@ class AI {
   underAttack(src) { this.threat = src; }
 
   update(dt) {
+    if ((this.trickT -= dt) <= 0) { this.trickT = 0.5; this.useTricks(); }
     this.thinkT -= dt;
     if (this.thinkT > 0) return;
     this.thinkT = this.diff.think;

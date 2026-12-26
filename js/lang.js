@@ -507,6 +507,21 @@ const EN = {
   'Stella malte mest denne gangen. Lag mange sprettbiller tidlig, og snegler til slutt.': 'Stella painted the most this time. Make many Bounce Beetles early, and snails at the end.',
   'Halvveis! Og der kommer en regnbyge. Den vasker bort litt fra oss begge.': 'Half-way! And here comes a rain shower. It washes a little away from both of us.',
   'Tretti sekunder igjen! Bip bip!': 'Thirty seconds left! Beep beep!',
+  // tricks (js/tricks.js)
+  'Full gass': 'Full Throttle', 'Malingsregn': 'Paint Rain', 'Slimpytt': 'Slime Puddle', 'Hornstorm': 'Horn Charge', 'Glimt': 'Glint', 'Lysboble': 'Light Bubble', 'Gråsuppe': 'Grey Soup', 'Lynnedslag': 'Lightning',
+  'Suser rett fram, maler en bred vei og dytter alle unna. Pek dit den skal.': 'Rushes straight ahead, paints a wide road, and shoves everyone aside. Point where it should go.',
+  'Skyter opp en sky av maling som plasker ned i sirkelen. Sikt der fienden står tett.': 'Fires a cloud of paint that splashes down in the circle. Aim where the enemy stands close together.',
+  'En pytt som fiender vasser sakte gjennom. Legg den foran dem.': 'A puddle that enemies wade slowly through. Put it in front of them.',
+  'Stormer fram og velter alle i veien. De må ha tid til å reise seg.': 'Charges ahead and knocks over everyone in the way. They need time to get up.',
+  'Hopper et stykke på et blunk, ut av fare eller helt fram. Alle du har valgt, hopper sammen.': 'Jumps a little way in a blink, out of danger or right up close. Everyone you have picked jumps together.',
+  'Vennene rundt får en boble som tar de neste treffene.': 'Friends close by get a bubble that takes the next hits.',
+  'En grå pytt som fiender vasser sakte gjennom.': 'A grey puddle that enemies wade slowly through.',
+  'Et lyn slår ned i sirkelen.': 'Lightning strikes in the circle.',
+  'knappen': 'its button',
+  'Ingen av disse kan det.': 'None of these can do that.',
+  '{n} lader fortsatt. Det går fortest på din egen farge.': '{n} is still charging. It goes fastest on your own colour.',
+  '{u} har et triks klart: {t}! Velg den, trykk {k} og pek.': 'A trick is ready for {u}: {t}! Pick it, press {k}, and point.',
+  'Se opp! Den røde ringen viser hvor det lander. Gå ut av den!': 'Look out! The red ring shows where it lands. Get out of it!',
 };
 
 /** Renames the game's data to the language (once, at start). Norwegian needs nothing. */

@@ -215,6 +215,15 @@ class Renderer {
       Art.circ(ctx, st.brush.x, st.brush.y, st.brush.r, g.teams[g.player].color.main, '#ffffff', 3);
       ctx.globalAlpha = 1;
     }
+    // Tricks: where they land and what lies there, and where yours would (js/tricks.js)
+    const mark = (Z, k, col, rim) => {
+      ctx.save(); ctx.translate(Z.x, Z.y);
+      for (const [q, al] of [[1, 0.25], [k, 0.4]]) { ctx.globalAlpha = al; ctx.fillStyle = col; ctx.beginPath(); if (Z.len) { ctx.save(); ctx.rotate(Math.atan2(Z.dy, Z.dx)); ctx.rect(0, -Z.w, Z.len * q, Z.w * 2); ctx.restore(); } else ctx.arc(0, 0, Z.r * q, 0, TAU); ctx.fill(); }
+      ctx.globalAlpha = 1; if (!Z.len) { ctx.strokeStyle = rim; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, Z.r, 0, TAU); ctx.stroke(); }
+      ctx.restore();
+    };
+    for (const Z of g.zones) if (Z.t < Z.delay || Z.kind === 'puddle') { const foe = g.player >= 0 && g.isEnemy(g.player, Z.team); mark(Z, Math.min(1, Z.t / Z.delay), foe && Z.t < Z.delay ? '#ff3b3b' : g.teams[Z.team].color.main, foe ? '#ff3b3b' : '#ffffff'); }
+    if (st.trick && st.trick.us.length && st.trick.T.r) mark({ x: st.trick.x, y: st.trick.y, r: st.trick.T.r }, 1, g.teams[g.player].color.main, '#ffffff');
     for (const p of g.springs) {
       if (!vis(p.x, p.y, p.r)) continue;
       ctx.setLineDash([10, 8]); ctx.lineWidth = 3;

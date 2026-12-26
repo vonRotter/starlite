@@ -24,6 +24,7 @@ class Game {
     this.effects = [];
     this.dying = [];
     this.springs = [];
+    this.zones = [];    // where tricks land, and what they leave lying (js/tricks.js)
     this.clouds = [];   // rain clouds that wash the paint away
     this.selection = [];
     this.peace = !!cfg.peace;
@@ -244,6 +245,7 @@ class Game {
       stuckT: 0, stuckN: 0, lastX: x, lastY: y, repathAt: 0, mineT: 0, born: this.time,
       moving: false, paintDist: 0, dead: false, orders: [], hold: false, site: null,
       ground: 0, groundT: 0, job: null,
+      trick: TRICK.start, dash: null, flee: null, stunT: 0, slowT: 0, bubble: 0, trickAt: null,
     };
     this.units.push(u);
     return u;
@@ -629,6 +631,7 @@ class Game {
     for (const u of this.units) if (!u.dead) this.updateUnit(u, dt);
     for (const b of this.buildings) if (!b.dead) this.updateBuilding(b, dt);
     for (const p of this.springs) this.updateSpring(p, dt);
+    this.updateZones(dt);
     for (const c of this.clouds) this.updateCloud(c, dt);
     if (this.clouds.some((c) => c.dead)) this.clouds = this.clouds.filter((c) => !c.dead);
     this.updateProjectiles(dt);
@@ -672,8 +675,10 @@ class Game {
     if (u.attackAnim > 0) u.attackAnim -= dt;
     this.traitRegen(u, dt);
     u.moving = false;
+    const busy = this.trickTick(u, dt);
 
-    switch (u.state) {
+    if (!busy) switch (u.state) {
+      case 'trick': this.goTrick(u, dt); break;
       case 'idle': {
         if (d.dmg && this.time >= u.nextScan) {
           u.nextScan = this.time + 0.3 + Math.random() * 0.1;
@@ -745,6 +750,7 @@ class Game {
     const on = this.groundOf(u);
     if (on > 0) s *= PAINT.ownSpeed;
     else if (on < 0) s *= PAINT.foeSpeed;
+    if (u.slowT > 0) s *= u.slowK;
     return s;
   }
 
@@ -1019,6 +1025,8 @@ class Game {
       if (this.groundOf(t) > 0) amt *= PAINT.ownTaken; // the paint you stand on softens the splash
       if (this.cfg.help && t.team === this.player) amt *= 0.7;
     }
+    if (t.dash) amt *= 0.4; // hard to hit in full speed
+    if (t.bubble > 0) { const a = Math.min(t.bubble, amt); t.bubble -= a; amt -= a; if (t.bubble <= 0) { this.burst(t.x, t.y, '#ffffff', 5, this.hitH(t)); this.sfx('pop', t.x, t.y); } }
     if (t.shield > 0) { const a = Math.min(t.shield, amt); t.shield -= a; amt -= a; }
     t.hp -= amt;
     t.hitFlash = 0.12;

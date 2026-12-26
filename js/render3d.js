@@ -453,6 +453,7 @@ class Renderer3D {
       this.groundRing('brush', b.x, b.y, b.r, c, 0.4, flatCircle, 1.5);
       this.groundRing('brushr', b.x, b.y, b.r, '#ffffff', 0.95, thinRingGeo, 2);
     }
+    this.syncTricks(st, now);
     // How far the guards see (missions where one sneaks)
     for (const u of g.units) if (u.showSight) {
       const hunting = u.state === 'attack', r = g.sightOf(u);
@@ -487,6 +488,38 @@ class Renderer3D {
       if (w > 24) break;
     }
     for (; w < this.waves.length; w++) this.waves[w].visible = false;
+  }
+
+  /** Tricks (js/tricks.js): where one lands, what lies there, where yours reaches, and bubbles. */
+  syncTricks(st, now) {
+    const g = this.game, strip = (key, x, y, dx, dy, len, w, color, opacity, h) => this.sprite(key, () => { const m = new THREE.Mesh(flatPlane, basicMat(color, opacity)); m.renderOrder = 3; return { obj: m }; }, (v) => {
+      v.obj.position.set(x + dx * len / 2, h, y + dy * len / 2); v.obj.scale.set(Math.max(0.1, len), 1, w * 2); v.obj.rotation.y = -Math.atan2(dy, dx); v.obj.material.color.set(color); v.obj.material.opacity = opacity;
+    });
+    for (const z of g.zones) {
+      const foe = g.player >= 0 && g.isEnemy(g.player, z.team), col = foe ? '#ff3b3b' : g.teams[z.team].color.main, k = Math.min(1, z.t / z.delay), id = 'z' + z.id;
+      if (z.kind === 'strip') {
+        if (k < 1) { strip(id, z.x, z.y, z.dx, z.dy, z.len, z.w, col, 0.28, 1.6); strip(id + 'f', z.x, z.y, z.dx, z.dy, z.len * k, z.w, col, 0.4, 1.8); }
+      } else if (k < 1) {
+        this.groundRing(id, z.x, z.y, z.r, col, 0.24, flatCircle, 1.6); this.groundRing(id + 'f', z.x, z.y, z.r * k, col, 0.42, flatCircle, 1.8);
+        this.groundRing(id + 'r', z.x, z.y, z.r, foe ? '#ff3b3b' : '#ffffff', 1, ringGeo, 2.2);
+      } else if (z.kind === 'puddle') {
+        const end = Math.min(1, (z.life - z.t) / 0.8), C = g.teams[z.team].color;
+        this.groundRing(id, z.x, z.y, z.r * end, C.main, 0.75, flatCircle, 1.7); this.groundRing(id + 'r', z.x, z.y, z.r * end, foe ? '#ff3b3b' : '#ffffff', 0.9, thinRingGeo, 2.2);
+        for (let i = 0; i < 4; i++) { const f = (now * 0.5 + i * 0.27) % 1, a = i * 2.4 + Math.floor(now * 0.5 + i * 0.27) * 1.9, d = z.r * 0.7 * ((i * 0.37 + 0.3) % 1); this.groundRing(id + 'b' + i, z.x + Math.cos(a) * d, z.y + Math.sin(a) * d, 2 + f * 9 * end, C.light, 0.9 * (1 - f), ringGeo, 2); }
+      }
+    }
+    for (const u of g.units) if (u.bubble > 0) this.sprite('bub' + u.id, () => { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), bubbleMat('#a8f0ff', 1.3, 0.3)); m.renderOrder = 5; return { obj: m }; }, (v) => { const R = u.radius * 1.95 * (u.bubbleT < 1 ? 0.96 + 0.05 * Math.sin(now * 30) : 1); v.obj.position.set(u.x, (u.air ? AIR_H : 0) + u.radius, u.y); v.obj.scale.setScalar(R); v.obj.material.uniforms.t.value = now; });
+    if (!st.trick || !st.trick.us.length || g.player < 0) return;
+    const { T, us } = st.trick, near = us.reduce((a, b) => (dist2(b.x, b.y, st.trick.x, st.trick.y) < dist2(a.x, a.y, st.trick.x, st.trick.y) ? b : a)), C = g.teams[g.player].color;
+    const d = dist(near.x, near.y, st.trick.x, st.trick.y) || 1, dx = (st.trick.x - near.x) / d, dy = (st.trick.y - near.y) / d;
+    this.groundRing('tr', near.x, near.y, T.range, '#ffffff', 0.8, thinRingGeo, 1.9);
+    if (T.kind === 'dash') {
+      // (from where it stands, or from where it stops to begin when you point farther off)
+      const far = Math.max(0, d - T.range), len = clamp(d, 90, T.range); strip('ts', near.x + dx * far, near.y + dy * far, dx, dy, len, T.w, C.main, 0.5, 1.7);
+    } else if (T.kind === 'blink') {
+      let cx = 0, cy = 0; for (const u of us) { cx += u.x / us.length; cy += u.y / us.length; }
+      const q = Math.min(1, T.range / (dist(cx, cy, st.trick.x, st.trick.y) || 1)); us.forEach((u) => this.groundRing('tb' + u.id, u.x + (st.trick.x - cx) * q, u.y + (st.trick.y - cy) * q, u.radius * 1.2, '#ffffff', 0.85, ringGeo, 1.9));
+    } else { this.groundRing('tc', st.trick.x, st.trick.y, T.r, C.main, 0.4, flatCircle, 1.7); this.groundRing('tcr', st.trick.x, st.trick.y, T.r, '#ffffff', 1, ringGeo, 2.1); }
   }
 
   /** The spots on the ground under every unit: whose it is, and what the paint there does for it. */
@@ -735,6 +768,8 @@ class Renderer3D {
       }
     }
 
+    this.trickMarks(ctx, z, vis, selected, now);
+
     // Planned path of selected units (shows queued Shift orders).
     ctx.lineWidth = 2;
     for (const u of g.selection) {
@@ -787,6 +822,24 @@ class Renderer3D {
       ctx.strokeStyle = '#7dffa8'; ctx.lineWidth = 2;
       ctx.fillRect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0));
       ctx.strokeRect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0));
+    }
+  }
+
+  // A star over your own whose trick is ready, dizzy stars round somebody knocked over, and what flies towards a circle.
+  trickMarks(ctx, z, vis, selected, now) {
+    const g = this.game, bz = clamp(z, 0.75, 1.3);
+    for (const u of g.units) {
+      const p = this.project(u.x, u.y, (u.air ? AIR_H + u.radius * 1.5 : u.radius * 3.1) + 8);
+      if (!vis(p)) continue;
+      if (u.stunT > 0) for (let i = 0; i < 3; i++) { const a = now * 6 + i * TAU / 3; Art.star(ctx, p.x + Math.cos(a) * u.radius * 1.1 * z, p.y + 6 * z + Math.sin(a) * u.radius * 0.45 * z, 5 * bz, '#ffe14d', OUTLINE, 1.2); }
+      else if (u.team === g.player && u.def.trick && u.trick >= 1 && !g.over) Art.star(ctx, p.x + Math.max(22, u.radius * 2.2) * z / 2 + 9 * bz, p.y + 3, (selected.has(u) ? 8.5 : 6.5) * bz, '#ffcf0a', OUTLINE, 1.6);
+    }
+    for (const e of g.effects) if (e.type === 'lob') {
+      const k = e.t / e.life;
+      for (let i = 0; i < e.n; i++) {
+        const a = i * 2.4, s = i ? 26 * k : 0, x = lerp(e.x, e.x2, k) + Math.cos(a) * s, y = lerp(e.y, e.y2, k) + Math.sin(a) * s, p = this.project(x, y, lerp(e.z, 0, k) + Math.sin(k * Math.PI) * e.high * (1 - i * 0.06));
+        if (vis(p)) Art.circ(ctx, p.x, p.y, (i ? 6 : 9) * z, e.color, OUTLINE, 2);
+      }
     }
   }
 

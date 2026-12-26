@@ -313,6 +313,7 @@ const App = {
     g.sound = (n) => Sound.play(n);
     g.onMessage = (t, k) => this.hud.toast(t, k);
     g.onSay = (who, t) => this.hud.say(who, t);
+    trickTips(g);
     g.onEnd = (r) => this.onEnd(r);
     g.onObjective = (o) => {
       if (!o) return;

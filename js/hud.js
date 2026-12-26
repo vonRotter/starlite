@@ -119,6 +119,18 @@ class HUD {
       this.renderSelection();
       this.renderCommands();
     }
+    this.updateTricks();
+  }
+
+  // How far the tricks of the picked units have charged: how many are ready, and a bar for the next one.
+  updateTricks() {
+    const g = this.game;
+    this.el.cmds.querySelectorAll('.load').forEach((el) => {
+      const us = g.trickUnits(this.input.ownSelectedUnits(), el.dataset.t), n = us.filter((u) => g.trickReady(u)).length, next = us.reduce((m, u) => (u.trick < 1 ? Math.max(m, u.trick) : m), 0), b = el.parentElement;
+      const txt = `${n}/${us.length}`, cost = b.querySelector('.cost');
+      if (cost.textContent !== txt) cost.textContent = txt;
+      b.classList.toggle('ready', n > 0); el.style.width = `${n === us.length ? 100 : Math.round(next * 100)}%`;
+    });
   }
 
   signature() {
@@ -249,12 +261,16 @@ class HUD {
         active: inp.mode && inp.mode.what === type,
         fn: () => { if (need) { this.toast(TR('Du må bygge {b} først.', { b: need }), 'alert'); Sound.play('error'); return; } inp.startBuild(type); } });
     };
-    if (inp.mode && inp.mode.type !== 'move' && inp.mode.type !== 'attack' && inp.mode.type !== 'paint') {
+    if (inp.mode && inp.mode.type !== 'move' && inp.mode.type !== 'attack' && inp.mode.type !== 'paint' && inp.mode.type !== 'trick') {
       const txt = TR(inp.mode.type === 'build' ? 'Avbryt bygging' : 'Avbryt');
       list.push({ text: txt, key: 'Esc', fn: () => inp.setMode(null) });
       if (inp.mode.type === 'rally') this.toastOnce(TR('Klikk der nye enheter skal samles.'));
     } else if (own.length && own[0].kind === 'unit') {
       if (own.some((u) => u.def.worker)) for (const type of T.f.builds) buildBtn(type);
+      for (const id of [...new Set(own.filter((u) => u.def.trick).map((u) => u.def.trick.id))].sort((a, b) => (TRICKS[a].key > TRICKS[b].key ? -1 : 1))) {
+        const K = TRICKS[id];
+        list.push({ trick: id, icon: trickIcon(id, T.colorKey), label: TR(K.name), cost: '', key: sc ? K.key : null, cls: 'trick', title: TR(K.desc), active: inp.mode && inp.mode.type === 'trick' && inp.mode.what === id, fn: () => inp.startTrick(id) });
+      }
       if (own.some((u) => u.def.dmg)) {
         if (sc) {
           list.push({ text: TR('Angrip'), key: 'Q', title: TR('Gå og slåss med alt på veien (Q, så klikk)'), active: inp.mode && inp.mode.type === 'attack',
@@ -323,7 +339,7 @@ class HUD {
       const key = c.key ? `<span class="key">${c.key}</span>` : '';
       const lock = c.locked ? `<span class="lock">${c.done ? c.locked : TR('Trenger {b}', { b: c.locked })}</span>` : '';
       if (c.text) return `<button class="${cls}" data-c="${i}" title="${c.title || ''}">${key}${c.text}</button>`;
-      return `<button class="${cls}" data-c="${i}" title="${c.title || ''}">${key}<span class="cost">${c.cost}</span><img src="${c.icon}" alt="">${c.label}${lock}</button>`;
+      return `<button class="${cls}" data-c="${i}" title="${c.title || ''}">${key}<span class="cost">${c.cost}</span><img src="${c.icon}" alt="">${c.label}${lock}${c.trick ? `<i class="load" data-t="${c.trick}"></i>` : ''}</button>`;
     }).join('');
     this.el.cmds.innerHTML = html;
     this.el.cmds.querySelectorAll('[data-c]').forEach((btn) => btn.addEventListener('click', (e) => {

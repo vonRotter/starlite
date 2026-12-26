@@ -262,6 +262,12 @@ kbd { background: #fff; border: 2px solid var(--ink); border-bottom-width: 4px; 
 .pill .pips i { width: 18px; height: 18px; border-radius: 50%; border: 3px solid var(--ink); background: #fff; transition: background 0.3s; }
 .pill .pips i.mine { box-shadow: 0 0 0 3px #fff, 0 0 10px 3px var(--lime); }
 .cmd.paint { background: linear-gradient(135deg, #ffe3f3, #fff 60%); color: #b3126c; }
+.cmd.trick { background: linear-gradient(135deg, #e4dcff, #fff 65%); overflow: hidden; }
+.cmd.trick:not(.ready) img { opacity: 0.4; filter: grayscale(0.8); }
+.cmd.trick.ready { box-shadow: 0 3px 0 var(--ink), inset 0 0 0 3px #ffcf0a; }
+.cmd.trick.active { background: var(--lime); }
+.cmd .load { position: absolute; left: 0; bottom: 0; height: 5px; background: #7a5cff; }
+.cmd.trick.ready .load { background: #ffb400; }
 .cmd.paint.active { background: var(--lime); color: var(--ink); }
 
 #commands { flex: 0 1 auto; display: grid; grid-template-columns: repeat(4, 92px); grid-auto-rows: 72px; gap: 6px; align-content: start; }
