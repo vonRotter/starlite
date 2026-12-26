@@ -96,7 +96,7 @@ const UNITS = {
   },
   sprettbille: {
     faction: 'summ', name: 'Sprettbille',
-    desc: 'Billig og superrask. Kjemper på nært hold.', cost: 30, time: 5.2,
+    desc: 'Billig og superrask. Kjemper på nært hold.', cost: 30, time: 5,
     hp: 39, speed: 100, radius: 9, sight: 220,
     dmg: 5, cd: 0.5, range: 8, hitsAir: false, attack: 'melee',
   },

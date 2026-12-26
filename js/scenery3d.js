@@ -137,7 +137,7 @@ export function drape(m) {
 }
 
 // ---------- the shape of the island ----------
-const EDGE = 16, OUT = 4; // the coast is found on a grid of points this far apart, which reaches this many outside the map
+const BLOCK = 4, EDGE = 16, OUT = 4; // the coast is found on a grid of points this far apart, which reaches this many outside the map
 /** Where there is land: above 0. The map's rectangle with a rough rim, less everything that is void. */
 function coast(map) {
   const gw = Math.ceil(map.pxW / EDGE) + 1 + OUT * 2, gh = Math.ceil(map.pxH / EDGE) + 1 + OUT * 2, n = gw * gh, rim = noise2(31, 64), wavy = noise2(map.w + 11, 32);
@@ -307,21 +307,50 @@ const GROUND_FRAG = /* glsl */ `
   normal = normalize((viewMatrix * vec4(normalize(vec3(tilt.x, 1.0, tilt.y)), 0.0)).xyz);
 `;
 
-function buildGround(r, game, L, C) {
-  const land = landTexture(game.map);
-  const map = game.map, W = map.pxW, H = map.pxH, th = map.theme;
-  // a net of squares over everything that is land, lifted to the height of the ground
-  const x0 = -OUT * EDGE, nx = C.gw - 1, nz = C.gh - 1, pos = [], uvs = [], idx = [], id = new Int32Array((nx + 1) * (nz + 1)).fill(-1), up = new THREE.Vector3(0, 1, 0);
-  const vert = (i, j) => { const k = j * (nx + 1) + i; if (id[k] < 0) { const x = x0 + i * EDGE, z = x0 + j * EDGE; id[k] = pos.length / 3; pos.push(x, map.heightAt(x, z), z); uvs.push(x / W, 1 - z / H); } return id[k]; };
+/** A net of triangles over everything that is land, lifted to the height of the ground. step: the side of its smallest squares. */
+function landNet(C, map, step) {
+  const W = map.pxW, H = map.pxH, x0 = -OUT * EDGE, nx = Math.ceil((C.gw - 1) * EDGE / step), nz = Math.ceil((C.gh - 1) * EDGE / step), pos = [], uvs = [], idx = [], id = new Int32Array((nx + 1) * (nz + 1)).fill(-1), up = new THREE.Vector3(0, 1, 0);
+  const vert = (i, j) => { const k = j * (nx + 1) + i; if (id[k] < 0) { const x = x0 + i * step, z = x0 + j * step; id[k] = pos.length / 3; pos.push(x, map.heightAt(x, z), z); uvs.push(x / W, 1 - z / H); } return id[k]; };
+  // Only the hills need small squares (the shader cuts the coast). A block of BLOCK x BLOCK squares that is one plane (level, or a ramp) becomes two
+  // triangles; towards any other block it keeps every point along that side, so that no seam shows.
+  const bx = Math.floor(nx / BLOCK), bz = Math.floor(nz / BLOCK), done = new Uint8Array(nx * nz), plane = new Uint8Array(bx * bz);
+  const hAt = (i, j) => map.heightAt(x0 + i * step, x0 + j * step);
+  for (let j = 0; j < bz; j++) for (let i = 0; i < bx; i++) {
+    const h = hAt(i * BLOCK, j * BLOCK), ex = (hAt(i * BLOCK + BLOCK, j * BLOCK) - h) / BLOCK, ez = (hAt(i * BLOCK, j * BLOCK + BLOCK) - h) / BLOCK; let ok = 1;
+    for (let y = 0; y <= BLOCK && ok; y++) for (let x = 0; x <= BLOCK; x++) if (Math.abs(hAt(i * BLOCK + x, j * BLOCK + y) - h - ex * x - ez * y) > 0.01) { ok = 0; break; }
+    plane[j * bx + i] = ok;
+  }
+  const isPlane = (i, j) => i >= 0 && j >= 0 && i < bx && j < bz && plane[j * bx + i];
+  for (let j = 0; j < bz; j++) for (let i = 0; i < bx; i++) {
+    if (!plane[j * bx + i]) continue;
+    const X = i * BLOCK, Z = j * BLOCK, ring = [];
+    for (let y = 0; y < BLOCK; y++) done.fill(1, (Z + y) * nx + X, (Z + y) * nx + X + BLOCK);
+    let land = false;
+    for (let y = 0; y <= BLOCK * step && !land; y += EDGE) for (let x = 0; x <= BLOCK * step; x += EDGE) if (C.at(x0 + X * step + x, x0 + Z * step + y) > -0.02) { land = true; break; }
+    if (!land) continue;
+    const side = (x, z, dx, dz, fine) => { for (let k = 0; k < (fine ? BLOCK : 1); k++) ring.push(vert(x + dx * k, z + dz * k)); };
+    side(X, Z, 0, 1, !isPlane(i - 1, j)); side(X, Z + BLOCK, 1, 0, !isPlane(i, j + 1));
+    side(X + BLOCK, Z + BLOCK, 0, -1, !isPlane(i + 1, j)); side(X + BLOCK, Z, -1, 0, !isPlane(i, j - 1));
+    if (ring.length === 4) idx.push(ring[0], ring[1], ring[2], ring[0], ring[2], ring[3]);
+    else { const mid = vert(X + BLOCK / 2, Z + BLOCK / 2); ring.forEach((v, k) => idx.push(mid, v, ring[(k + 1) % ring.length])); }
+  }
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-    const X = x0 + i * EDGE, Z = x0 + j * EDGE;
-    if (Math.max(C.at(X, Z), C.at(X + EDGE - 0.1, Z), C.at(X, Z + EDGE - 0.1), C.at(X + EDGE - 0.1, Z + EDGE - 0.1)) <= -0.02) continue;
+    if (done[j * nx + i]) continue;
+    const X = x0 + i * step, Z = x0 + j * step;
+    if (Math.max(C.at(X, Z), C.at(X + step - 0.1, Z), C.at(X, Z + step - 0.1), C.at(X + step - 0.1, Z + step - 0.1)) <= -0.02) continue;
     const a = vert(i, j), b = vert(i + 1, j), c = vert(i, j + 1), d = vert(i + 1, j + 1);
     if (Math.abs(pos[a * 3 + 1] - pos[d * 3 + 1]) <= Math.abs(pos[b * 3 + 1] - pos[c * 3 + 1])) idx.push(a, c, d, a, d, b); else idx.push(a, c, b, b, c, d);
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geo.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => up.getComponent(i % 3)), 3)); geo.setIndex(idx);
+  return geo;
+}
+
+function buildGround(r, game, L, C) {
+  const land = landTexture(game.map);
+  const map = game.map, W = map.pxW, H = map.pxH, th = map.theme;
+  const geo = landNet(C, map, EDGE);
   const c = (s) => ({ value: new THREE.Color(s) });
   const water = new THREE.Color(th.water);
   const u = {
@@ -345,7 +374,7 @@ function buildGround(r, game, L, C) {
   const mesh = new THREE.Mesh(geo, m);
   mesh.receiveShadow = true;
   mesh.renderOrder = RIM_ORDER - 1; // first of all, so that the white edges of the figures land on it
-  return { mesh, u };
+  return { mesh, u, fine: geo, coarse: null };
 }
 
 // ---------- the rock under the island ----------
@@ -533,7 +562,7 @@ function plant(r, game, key) {
     if (rng() < 0.45) P.add(pick(set.small), set.kind, cx + (rng() - 0.5) * 26, cz + (rng() - 0.5) * 26, 0.45 + rng() * 0.4, rng() * 6.28, undefined, shades(x, y));
   }
   const small = smallThings(key), total = small.reduce((n, [, w]) => n + w, 0), patch = noise2(map.h + 9, 32);
-  const n = map.w * map.h * (key === 'sky' ? 0.2 : 0.4);
+  const n = map.w * map.h * (key === 'sky' ? 0.18 : 0.3);
   for (let i = 0; i < n; i++) {
     const x = rng() * map.pxW, z = rng() * map.pxH;
     if (at(Math.floor(x / TILE), Math.floor(z / TILE)) !== T_GROUND || patch(x / 90, z / 90) < 0.42) continue;
@@ -542,7 +571,7 @@ function plant(r, game, key) {
     P.add(m, key === 'grotte' ? gemMat : plantMat, x, z, 0.75 + rng() * 0.55, rng() * 6.28, undefined, undefined, true);
   }
   // beds: many of the same kind close together
-  if (small.length > 1) for (let i = 0; i < (map.w * map.h) / 130; i++) {
+  if (small.length > 1) for (let i = 0; i < (map.w * map.h) / 160; i++) {
     const cx = rng() * map.pxW, cz = rng() * map.pxH, m = small[1 + Math.floor(rng() * (small.length - 1))][0], r = 26 + rng() * 44;
     for (let j = 0; j < r / 4; j++) { const a = rng() * 6.28, d = r * Math.sqrt(rng()), x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d * 0.8; if (at(Math.floor(x / TILE), Math.floor(z / TILE)) === T_GROUND) P.add(m, key === 'grotte' ? gemMat : plantMat, x, z, 0.8 + rng() * 0.6, rng() * 6.28, undefined, undefined, true); }
   }
@@ -621,10 +650,11 @@ export class Scenery {
     const m = this.ground.mesh.material;
     m.defines = m.defines || {};
     if (q === 0) m.defines.LOW = 1; else delete m.defines.LOW;
+    const G = this.ground; G.mesh.geometry = q > 0 ? G.fine : (G.coarse = G.coarse || landNet(this.coast, this.game.map, EDGE * 2));
     m.needsUpdate = true;
   }
   dispose() {
-    this.paintTex.dispose(); this.ownTex.dispose(); this.ground.u.uLand.value.dispose(); this.ground.u.uWade.value.dispose(); this.hgtTex.dispose(); this.coast.tex.dispose(); this.ground.mesh.geometry.dispose(); this.ground.mesh.material.dispose();
+    this.paintTex.dispose(); this.ownTex.dispose(); this.ground.u.uLand.value.dispose(); this.ground.u.uWade.value.dispose(); this.hgtTex.dispose(); this.coast.tex.dispose(); this.ground.fine.dispose(); if (this.ground.coarse) this.ground.coarse.dispose(); this.ground.mesh.material.dispose();
     for (const m of this.plants) m.dispose();
   }
 }

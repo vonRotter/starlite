@@ -233,7 +233,7 @@ Measured with the tests above, before and after paint began to decide fights.
 | Krystallvokterne | 60 % | 48 % | 54 % |
 | Gråskodda | 40 % | 48 % | 44 % |
 
-No people leaves 35–65 % on any of the five maps. Two levers matter: strength decides at *middels*, where crystals are short, and build time at *vanskelig*, where they are not.
+On the maps of that time no people left 35–65 %. Two levers matter: strength decides at *middels*, where crystals are short, and build time at *vanskelig*, where they are not.
 
 **With tricks** (AI against AI, Blomsterenga, 40 games a pairing, 120 a people):
 
@@ -245,6 +245,17 @@ No people leaves 35–65 % on any of the five maps. Two levers matter: strength 
 | Gråskodda | 48 % | 47 % | 47 % |
 
 How much they matter: at *middels*, a side that uses tricks as the hardest level does wins 64 % against the same side without any (96 games), and 58 % against one that uses them as *lett* does.
+
+**On the new maps** (AI against AI; wins of each people, *middels* / *vanskelig*, 84 and 60 games a cell; the Buzzers' beetle was made a little quicker after the first four columns were measured at *middels*):
+
+| | Blomsterenga | Summeskogen | Krystallgrotta | Skyøya | Solstranda |
+| --- | --- | --- | --- | --- | --- |
+| Stjernevennene | 64 / 28 % | 46 / 33 % | 58 / 48 % | 57 / 52 % | 58 / 47 % |
+| Summerne | 46 / 55 % | 52 / 68 % | 46 / 50 % | 51 / 42 % | 38 / 43 % |
+| Krystallvokterne | 31 / 63 % | 55 / 33 % | 43 / 48 % | 44 / 55 % | 44 / 57 % |
+| Gråskodda | 58 / 53 % | 46 / 65 % | 52 / 53 % | 48 / 52 % | 60 / 53 % |
+
+Each people has maps it likes and maps it does not. Two things in the computer's play decided more than any number on a unit: armies now march at the pace of their slowest, so they arrive together; and where land is tight the computer builds at its next base, or right up against the woods.
 
 **The missions** (wins of the stand-in players; *weak* and *average* are the AI at *lett* and *middels*):
 
@@ -266,3 +277,13 @@ The weak player's result in the two hard missions varies from round to round (Ka
 | After, full detail | 437 ms | 542 | 745,892 |
 | After, middle | 416 ms | 542 | 745,534 |
 | After, low | 284 ms | 506 | 656,024 |
+
+With the new maps (hills, coasts, holes, and landmarks), the middle of Blomsterenga without units, again in software WebGL and 1280 × 720:
+
+| | Flat maps | New maps |
+| --- | --- | --- |
+| Full detail | 291 ms | 424 ms |
+| Middle | 276 ms | 404 ms |
+| Low | 151 ms | 226 ms |
+
+About half as much again. Most of the difference is triangles (the hills, more plants, and the landmarks), which weigh far more without a graphics card than with one; this has not been measured on a real card. The ground is drawn with small squares only where it is uneven, and with a coarser net at the lowest detail.
