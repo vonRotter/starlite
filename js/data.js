@@ -66,14 +66,14 @@ const UNITS = {
   },
   malersoldat: {
     faction: 'stjerne', name: 'Malersoldat',
-    desc: 'Skyter malingsklatter. Kan treffe flyvere.', cost: 50, time: 10.6,
+    desc: 'Skyter malingsklatter. Kan treffe flyvere.', cost: 50, time: 10,
     hp: 61, speed: 68, radius: 11, sight: 240,
     dmg: 7, cd: 0.66, range: 120, hitsAir: true, attack: 'blob', projSpeed: 380,
   },
   rullebil: {
     faction: 'stjerne', name: 'Rullebil',
     desc: 'Maler over fiendens farge der den ruller. Skyter store malingsballonger.', cost: 150, time: 16,
-    hp: 185, speed: 52, radius: 17, sight: 280,
+    hp: 185, speed: 54, radius: 17, sight: 280,
     dmg: 19, cd: 1.8, range: 190, hitsAir: false, attack: 'blob', splash: 40, projSpeed: 260, painter: 21,
   },
   ballongflyer: {
@@ -96,7 +96,7 @@ const UNITS = {
   },
   sprettbille: {
     faction: 'summ', name: 'Sprettbille',
-    desc: 'Billig og superrask. Kjemper på nært hold.', cost: 30, time: 5,
+    desc: 'Billig og superrask. Kjemper på nært hold.', cost: 30, time: 5.2,
     hp: 39, speed: 100, radius: 9, sight: 220,
     dmg: 5, cd: 0.5, range: 8, hitsAir: false, attack: 'melee',
   },

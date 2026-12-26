@@ -92,7 +92,7 @@ function landTexture(map) {
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const i = y * w + x, X = x * CELL, Y = y * CELL;
     const hill = big(X / 190, Y / 150) * 0.62 + mid(X / 80, Y / 66) * 0.28 + fine(X / 30, Y / 30) * 0.1;
-    if (shoal[i] > 0) water[i] = Math.min(1, water[i] + shoal[i] * 0.53); // (just wet)
+    if (shoal[i] > 0) water[i] = Math.min(1, water[i] + shoal[i]);
     hills[i] = hill + rock[i] * 0.16 - water[i] * 0.3;
     // (a wavy shore: the lakes are made of square tiles)
     const shore = 1 - Math.min(1, Math.abs(water[i] - 0.42) / 0.42);
@@ -104,6 +104,8 @@ function landTexture(map) {
   }
   const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat, THREE.HalfFloatType);
   t.magFilter = t.minFilter = THREE.LinearFilter;
+  // where one can wade
+  const wd = (t.wade = new THREE.DataTexture(Uint8Array.from(shoal, (v) => Math.round(clamp(v, 0, 1) * 255)), w, h, THREE.RedFormat)); wd.magFilter = wd.minFilter = THREE.LinearFilter; wd.unpackAlignment = 1; wd.needsUpdate = true;
   t.needsUpdate = true;
   return t;
 }
@@ -278,9 +280,12 @@ const GROUND_FRAG = /* glsl */ `
   if (wet > 0.001) {
     vec2 r1 = texture2D(uRip, vW / 170.0 + vec2(uTime * 0.021, uTime * 0.013)).rg, r2 = texture2D(uRip, vW / 120.0 - vec2(uTime * 0.017, -uTime * 0.02)).gr;
     float depth = smoothstep(0.42, 0.98, wf);
+    float wade = smoothstep(0.38, 0.62, texture2D(uWade, luv).r + (rip - 0.5) * 0.16);
+    depth *= 1.0 - wade;
     vec3 wc = mix(uShallow, uDeep, depth);
+    wc = mix(wc, mix(uShallow * 0.78, uShore, 0.2) * (0.84 + 0.2 * rip), wade); // the sand shows through
     float net = 1.0 - abs(r1.x - r2.x) * 7.0;          // the bright net the sun draws on the bottom
-    wc += uShallow * smoothstep(0.55, 1.0, net) * (0.42 - 0.26 * depth);
+    wc += uShallow * smoothstep(0.55, 1.0, net) * (0.42 - 0.26 * depth - 0.14 * wade);
     // the far bank casts its shade on the water
     float bank = 1.0 - smoothstep(0.36, 0.47, texture2D(uLand, luv - vec2(0.0, 13.0 / uSize.y)).r + (rip - 0.5) * 0.10);
     wc = mix(wc, uDeep * 0.55, bank * 0.75);
@@ -290,7 +295,7 @@ const GROUND_FRAG = /* glsl */ `
     diffuseColor.rgb = mix(diffuseColor.rgb, wc, wet);
     tilt = mix(tilt, (r1 + r2 - 1.0) * 0.5, wet);
     rough = mix(rough, 0.09 + foam * 0.3, wet);
-    glow = mix(glow, wc * 0.34 + vec3(smoothstep(0.93, 1.0, net * r2.y * 1.55)) * 0.5, wet);
+    glow = mix(glow, wc * (0.34 - 0.24 * wade) + vec3(smoothstep(0.93, 1.0, net * r2.y * 1.55)) * 0.5, wet);
   }
 
   // --- the rim outside the map: bare rock
@@ -302,6 +307,7 @@ const GROUND_FRAG = /* glsl */ `
 `;
 
 function buildGround(r, game, L, C) {
+  const land = landTexture(game.map);
   const map = game.map, W = map.pxW, H = map.pxH, th = map.theme;
   // a net of squares over everything that is land, lifted to the height of the ground
   const x0 = -OUT * EDGE, nx = C.gw - 1, nz = C.gh - 1, pos = [], uvs = [], idx = [], id = new Int32Array((nx + 1) * (nz + 1)).fill(-1), up = new THREE.Vector3(0, 1, 0);
@@ -318,7 +324,7 @@ function buildGround(r, game, L, C) {
   const c = (s) => ({ value: new THREE.Color(s) });
   const water = new THREE.Color(th.water);
   const u = {
-    uSize: { value: new THREE.Vector2(W, H) }, uLand: { value: landTexture(map) }, uPaint: { value: null }, uOwn: { value: null }, uRip: { value: ripples() }, uTime: time,
+    uSize: { value: new THREE.Vector2(W, H) }, uLand: { value: land }, uWade: { value: land.wade }, uPaint: { value: null }, uOwn: { value: null }, uRip: { value: ripples() }, uTime: time,
     uCoast: { value: C.tex }, uCoastSize: { value: new THREE.Vector2(C.gw, C.gh) }, uHgt: relief.uHgt, uHgtSize: relief.uHgtSize, uCliff: c(L.cliff[0]), uCliff2: c(L.cliff[1]), uHigh: c(L.high || '#ffffff'),
     uRelief: { value: L.relief }, uTone: c(L.tone || '#ffffff'), uUnder: c(shade(th.ground[0], -0.45)), uShore: c(L.shore), uLip: c(L.lip),
     uShallow: { value: water.clone().lerp(new THREE.Color(th.waterLight), 0.35) }, uDeep: { value: water.clone().multiplyScalar(0.42).lerp(new THREE.Color('#1d3f9c'), 0.35) },
@@ -330,7 +336,7 @@ function buildGround(r, game, L, C) {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = position.xz;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-        varying vec2 vW; uniform vec2 uSize, uCoastSize, uHgtSize; uniform sampler2D uLand, uPaint, uOwn, uRip, uCoast, uHgt; uniform float uTime, uRelief;
+        varying vec2 vW; uniform vec2 uSize, uCoastSize, uHgtSize; uniform sampler2D uLand, uWade, uPaint, uOwn, uRip, uCoast, uHgt; uniform float uTime, uRelief;
         uniform vec3 uHigh, uCliff, uCliff2, uTone, uUnder, uShore, uLip, uShallow, uDeep;`)
       .replace('#include <normal_fragment_maps>', GROUND_FRAG)
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += glow;');
@@ -617,7 +623,7 @@ export class Scenery {
     m.needsUpdate = true;
   }
   dispose() {
-    this.paintTex.dispose(); this.ownTex.dispose(); this.ground.u.uLand.value.dispose(); this.hgtTex.dispose(); this.coast.tex.dispose(); this.ground.mesh.geometry.dispose(); this.ground.mesh.material.dispose();
+    this.paintTex.dispose(); this.ownTex.dispose(); this.ground.u.uLand.value.dispose(); this.ground.u.uWade.value.dispose(); this.hgtTex.dispose(); this.coast.tex.dispose(); this.ground.mesh.geometry.dispose(); this.ground.mesh.material.dispose();
     for (const m of this.plants) m.dispose();
   }
 }

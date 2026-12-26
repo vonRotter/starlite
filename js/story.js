@@ -518,7 +518,7 @@ const MISSIONS = [
       ];
       return {
         map: { w, h, seed: 606, theme: 'skog', density: 0.09, carve: river, springs: [{ tx: 14, ty: 19 }, { tx: 40, ty: 19 }, { tx: 65, ty: 19 }],
-          land: [['void', 5, [[-1, 22], [0, 30]]], ['void', 3.4, [[17, -1]]], ['void', 4, [[40, 33], [43, 33]]], ['void', 5, [[81, 21], [80, 30]]], ['void', 3.4, [[67, -1]]], ['void', 3, [[35, -1]]], ['mark', 'shroom', 20, 11, 1.7], ['mark', 'shroom', 47, 15, 1.7], ['mark', 'shroom', 70, 24, 1.7]],
+          land: [['void', 5, [[-1, 22], [0, 30]]], ['void', 3.4, [[17, -1]]], ['void', 4, [[40, 33], [43, 33]]], ['void', 5, [[81, 21], [80, 30]]], ['void', 3.4, [[67, -1]]], ['void', 3, [[35, -1]]], ['mark', 'shroom', 21, 14.5, 1.7], ['mark', 'shroom', 47, 15, 1.7], ['mark', 'shroom', 70, 24, 1.7]],
           clear: [{ x: 5, y: 9, r: 6 }, { x: 75, y: 8, r: 5 }, ...[[27, 7], [27, 25], [54, 8], [54, 24]].map(([x, y]) => ({ x, y, r: 4.2 })), ...camps.map((c) => ({ x: c.at.x / TILE, y: c.at.y / TILE, r: 3 }))] },
         teams: [
           { faction: 'stjerne', color: 'orange', isPlayer: true, noDefeat: true, crystals: 0, allies: [2] },

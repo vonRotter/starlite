@@ -12,7 +12,7 @@ const { serve, launch } = require('./serve');
   const sim = await page.evaluate(() => {
     App.startGame = () => {};
     const out = [];
-    const make = (level = 'fredelig', a = 'stjerne', b = 'summ') => { const g = new Game(skirmishConfig({ faction: a, color: 'orange', enemy: b, enemyColor: 'blue', difficulty: level, theme: 'eng', seed: 7 })); return g; };
+    const make = (level = 'fredelig', a = 'stjerne', b = 'summ') => { const cfg = skirmishConfig({ faction: a, color: 'orange', enemy: b, enemyColor: 'blue', difficulty: level, theme: 'eng', seed: 7 }); cfg.map = { ...cfg.map, layout: null, density: 0 }; return new Game(cfg); }; // (a bare field: the real maps have hills and woods)
     // an open place, with nothing on it
     const field = (ai = null, a, b) => {
       const g = make('middels', a, b); g.teams[1].ai = null; g.units = []; g.resources = []; g.springs = [];
@@ -65,7 +65,7 @@ const { serve, launch } = require('./serve');
 
   // ---- buttons and keys, in a real game ----
   await page.reload(); await page.waitForFunction(() => typeof App !== 'undefined' && App.game, null, { timeout: 60000 });
-  await page.evaluate(() => { localStorage.removeItem('starlite.tricks'); App.startGame(skirmishConfig({ faction: 'stjerne', color: 'orange', enemy: 'summ', enemyColor: 'pink', difficulty: 'fredelig', theme: 'eng', seed: 7 })); });
+  await page.evaluate(() => { localStorage.removeItem('starlite.tricks'); const cfg = skirmishConfig({ faction: 'stjerne', color: 'orange', enemy: 'summ', enemyColor: 'pink', difficulty: 'fredelig', theme: 'eng', seed: 7 }); cfg.map = { ...cfg.map, layout: null, density: 0 }; App.startGame(cfg); });
   await page.waitForTimeout(600);
   await page.evaluate(() => {
     const g = App.game, b = g.buildings.find((q) => q.team === 0); let at = null;
@@ -75,7 +75,8 @@ const { serve, launch } = require('./serve');
     for (const u of window.US) { u.hold = true; u.def = { ...u.def, dmg: 0.001 }; }
     App.input.select(window.US); App.input.centerOn(at.x, at.y);
   });
-  await page.waitForTimeout(900);
+  // (on a busy machine the game's clock runs slower than the wall's)
+  await page.waitForFunction(() => US.every((u) => u.trick >= 1), null, { timeout: 30000 }).catch(() => {}); await page.waitForTimeout(900);
   const shot = async (n) => { if (dir) await page.screenshot({ path: `${dir}/${n}.png` }); };
   const st = () => page.evaluate(() => ({ btn: [...document.querySelectorAll('.cmd.trick')].map((b) => b.textContent + (b.classList.contains('ready') ? '*' : '')), mode: App.input.mode, dash: US.map((u) => !!u.dash), trick: US.map((u) => +u.trick.toFixed(2)), said: !document.getElementById('say').classList.contains('hidden'), zones: App.game.zones.length }));
   let s = await st();

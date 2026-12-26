@@ -5,7 +5,7 @@
 //   skog    Summeskogen     deep forest, with lanes and clearings: narrow places, and three ways round
 //   grotte  Krystallgrotta  both homes stand high above a rift, with three bridges over it
 //   sky     Skyøya          islands in the air with bridges between them: flyers go straight, the others have to plan
-//   strand  Solstranda      a lagoon with an island in it. No paint sticks in the shallows, so nobody owns the way over
+//   strand  Solstranda      a wide, shallow lagoon with an island in it. No paint sticks there, so nobody owns the way over
 //
 // A layout is a list of shapes, in tiles, on a map of 64 x 48 (other sizes are stretched). Every shape is there twice,
 // the second turned half a round about the middle, so that the two sides have exactly the same land.
@@ -73,10 +73,10 @@ const LAYOUTS = {
     near: [[8, 23]], corner: [[57, 7]], springs: [[32, 24], [49, 15.5]], blobs: 0.03,
     shapes: [
       ['water', 5, [[37, -2], [40, -1]]], ['water', 4, [[66, 14], [66, 19]]],
-      ['water', 5.2, [[24, 24], [40, 24]]], ['water', 7.6, [[32, 24]]],
-      ['shoal', 2.2, [[16, 25.5], [32, 24]]], ['shoal', 1.9, [[33.5, 12], [32, 24]]],
+      ['shoal', 4.6, [[23, 24], [41, 24]]], ['shoal', 7.6, [[32, 24]]],
+      ['water', 2, [[21.5, 22], [25.5, 20.5]]], ['water', 1.6, [[37.5, 18.5], [39, 20]]],
       ['open', 4.6, [[32, 24]]],
-      ['hill', 25, 8, 6, 4.8, [[196, 2]]],
+      ['hill', 24, 6.6, 6.8, 4.7, [[180, 1.5], [0, 1.5]]],
       ['wood', 1.4, [[17, 15], [19, 17]]], ['wood', 1.3, [[20, 35], [22, 36]]],
       ['mark', 'wreck', 43, 6.5, 1.8], ['mark', 'palms', 35, 21.6, 1.2],
     ],
