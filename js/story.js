@@ -62,17 +62,20 @@ function friendSetup(g, u, goal) {
   const P = g.paint, c = PAINT_CELL, n = P.gw * P.gh;
   // how far every cell is from the goal, over open ground
   const far = new Float32Array(n).fill(Infinity), q = [];
+  // the stone of a spring is no road: Glim goes round it
+  const shut = new Uint8Array(n);
+  for (const p of g.springs) for (let y = 0; y < P.gh; y++) for (let x = 0; x < P.gw; x++) if (dist(x * c + c / 2, y * c + c / 2, p.x, p.y) < 30) shut[y * P.gw + x] = 1;
   const gi = Math.floor(goal.y / c) * P.gw + Math.floor(goal.x / c);
   far[gi] = 0; q.push(gi);
   for (let h = 0; h < q.length; h++) {
     const i = q[h], x = i % P.gw, y = (i - x) / P.gw;
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const nx = x + dx, ny = y + dy, ni = ny * P.gw + nx;
-      if (nx < 0 || ny < 0 || nx >= P.gw || ny >= P.gh || !P.open[ni] || far[ni] < Infinity) continue;
+      if (nx < 0 || ny < 0 || nx >= P.gw || ny >= P.gh || !P.open[ni] || shut[ni] || far[ni] < Infinity) continue;
       far[ni] = far[i] + 1; q.push(ni);
     }
   }
-  g.friend = { u, goal, far, t: 0, start: far[Math.floor(u.y / c) * P.gw + Math.floor(u.x / c)], wait: 0 };
+  g.friend = { u, goal, far, shut, t: 0, start: far[Math.floor(u.y / c) * P.gw + Math.floor(u.x / c)], wait: 0 };
 }
 function friendUpdate(g, dt) {
   const f = g.friend, u = f.u, P = g.paint, c = PAINT_CELL, side = g.teams[g.player].side;
@@ -80,7 +83,7 @@ function friendUpdate(g, dt) {
   f.wait = u.moving ? 0 : f.wait + dt;
   if (f.t > 0) return;
   f.t = 0.5;
-  const ours = (i) => P.open[i] && P.grid[i] >= 0 && (side >> P.grid[i]) & 1;
+  const ours = (i) => P.open[i] && !f.shut[i] && P.grid[i] >= 0 && (side >> P.grid[i]) & 1;
   // the painted cell under Glim, or the nearest one
   const ux = Math.floor(u.x / c), uy = Math.floor(u.y / c);
   let s = -1, sd = 9;

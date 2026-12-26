@@ -65,7 +65,9 @@ const { serve, launch } = require('./serve');
     // 6: Glim stands still where the colour ends, follows a road, and the rain ends it
     { const g = start(6), f = g.friend.u; for (const u of g.units.slice()) if (u.team === 1) g.units.splice(g.units.indexOf(u), 1); run(g, 14); const x0 = f.x; run(g, 8); const still = Math.abs(f.x - x0) < 6;
       let off = 0; for (let x = 150; x < 700; x += 14) g.splat(x, 9 * 32, 22, 0, true); run(g, 16, () => { if (g.paint.ground(f.x, f.y, 1) <= 0) off++; }); const went = Math.round(f.x - x0);
-      const g2 = start(6); g2.time = 40; run(g2, 0.1); g2.front[0].x = g2.friend.u.x; g2.front[0].y = g2.friend.u.y; run(g2, 0.2); out.m6 = { still, went, off, rain: g2.result, why: g2.failText }; }
+      const g2 = start(6); g2.time = 40; run(g2, 0.1); g2.front[0].x = g2.friend.u.x; g2.front[0].y = g2.friend.u.y; run(g2, 0.2); out.m6 = { still, went, off, rain: g2.result, why: g2.failText };
+      // a road painted right over a spring: Glim goes round the stone, and does not stand there pushing
+      const g3 = start(6), h = g3.friend.u, p = g3.springs[0]; for (const u of g3.units.slice()) if (u.team === 1) g3.units.splice(g3.units.indexOf(u), 1); g3.paint.wash(h.x, h.y, 200); h.x = p.x - 130; h.y = p.y; for (let x = p.x - 150; x < p.x + 190; x += 12) g3.splat(x, p.y, 46, 0, true); run(g3, 12); out.m6b = Math.round(h.x - p.x); }
     // 7: nobody can hit anybody; most paint when the bell rings
     { const g = start(7), a = g.spawnUnit(0, 'spyttsnegl', 700, 500), b = g.spawnUnit(1, 'malersoldat', 740, 500); g.teams[1].ai = null; for (let i = 0; i < 20; i++) color(g, 200 + i * 30, 800, 80, 1); run(g, 5); const calm = a.hp === a.maxHp && b.hp === b.maxHp; g.time = 299; run(g, 3);
       const g2 = start(7); g2.teams[1].ai = null; for (let i = 0; i < 40; i++) color(g2, 200 + i * 30, 500, 80, 0); g2.time = 299; run(g2, 3); out.m7 = { calm, even: g.result, ahead: g2.result }; }
@@ -85,6 +87,7 @@ const { serve, launch } = require('./serve');
   check(r.m5.parts === 4 && r.m5.closed && r.m5.open && r.m5.helpers > 0 && r.m5.result === 'win', '5: the machine rises, its heart opens last, friends come', r.m5);
   check(r.m5.warned && r.m5.own > 0.9 && r.m5.left < 0.05, '5: the mouth warns, then takes the paint', r.m5);
   check(r.m6.still && r.m6.went > 200 && r.m6.off < 5, '6: Glim walks on colour and nowhere else', r.m6);
+  check(r.m6b > 100, '6: Glim goes round a spring that lies in the road', r.m6b);
   check(r.m6.rain === 'lose' && /Regnet/.test(r.m6.why), '6: the rain catches up', r.m6.why);
   check(r.m7.calm && r.m7.even === 'lose' && r.m7.ahead === 'win', '7: no fighting, and the most paint wins', r.m7);
   check(r.help[0] === 100 && r.help[1] === 70, 'extra help softens hits, only when chosen', r.help);
