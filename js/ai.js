@@ -78,7 +78,9 @@ class AI {
         const have = blds.filter((b) => b.type === type).length;
         if (have >= count) continue;
         const cost = BUILDINGS[type].cost;
-        if (T.crystals >= cost) this.placeBuilding(type, bases[0]);
+        if (T.crystals >= cost) { // where land is tight: at the next base, or right up against the woods
+          for (const tight of [false, true]) if (bases.some((b) => this.placeBuilding(type, b, tight))) break;
+        }
         else reserve = cost;
         break;
       }
@@ -343,7 +345,7 @@ class AI {
     return best;
   }
 
-  placeBuilding(type, base) {
+  placeBuilding(type, base, tight = false) {
     const g = this.g, map = g.map, s = BUILDINGS[type].size;
     const cx = base.tx + 2, cy = base.ty + 2;
     let dx = map.w / 2 - cx, dy = map.h / 2 - cy;
@@ -362,7 +364,7 @@ class AI {
       // Leave a one-tile gap around the building so paths stay open.
       let ok = true;
       for (let y = c.y - 1; y <= c.y + s && ok; y++) for (let x = c.x - 1; x <= c.x + s; x++) {
-        if (map.inBounds(x, y) && !map.walkable(x, y)) { ok = false; break; }
+        if (map.inBounds(x, y) && !map.walkable(x, y) && !(tight && !map.terrainOpen(x, y))) { ok = false; break; }
       }
       if (!ok) continue;
       if (g.cmdBuild(this.team, type, c.x, c.y) === null) return true;

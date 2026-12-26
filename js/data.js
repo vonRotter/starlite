@@ -66,14 +66,14 @@ const UNITS = {
   },
   malersoldat: {
     faction: 'stjerne', name: 'Malersoldat',
-    desc: 'Skyter malingsklatter. Kan treffe flyvere.', cost: 50, time: 10,
-    hp: 61, speed: 68, radius: 11, sight: 240,
+    desc: 'Skyter malingsklatter. Kan treffe flyvere.', cost: 50, time: 9.7,
+    hp: 59, speed: 68, radius: 11, sight: 240,
     dmg: 7, cd: 0.66, range: 120, hitsAir: true, attack: 'blob', projSpeed: 380,
   },
   rullebil: {
     faction: 'stjerne', name: 'Rullebil',
     desc: 'Maler over fiendens farge der den ruller. Skyter store malingsballonger.', cost: 150, time: 16,
-    hp: 185, speed: 54, radius: 17, sight: 280,
+    hp: 185, speed: 53, radius: 17, sight: 280,
     dmg: 19, cd: 1.8, range: 190, hitsAir: false, attack: 'blob', splash: 40, projSpeed: 260, painter: 21,
   },
   ballongflyer: {
@@ -168,8 +168,8 @@ const UNITS = {
   },
   graabot: {
     faction: 'graa', name: 'Gråbot',
-    desc: 'Klumpete robot med grå maling.', cost: 90, time: 11,
-    hp: 124, speed: 55, radius: 14, sight: 250,
+    desc: 'Klumpete robot med grå maling.', cost: 90, time: 10.5,
+    hp: 130, speed: 55, radius: 14, sight: 250,
     dmg: 10, cd: 0.8, range: 145, hitsAir: true, attack: 'blob', projSpeed: 330,
   },
   taakesky: {

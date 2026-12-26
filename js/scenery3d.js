@@ -113,10 +113,12 @@ function landTexture(map) {
 /** How high the ground is, for the shaders: the ground itself and everything that lies flat on it (rings, spots, shade). */
 export const relief = { uHgt: { value: null }, uHgtSize: { value: new THREE.Vector2(1, 1) } };
 function heightTexture(map) {
-  const w = map.hgt ? map.hgtW : 1, h = map.hgt ? map.hgtH : 1, d = new Uint16Array(w * h);
-  if (map.hgt) for (let i = 0; i < d.length; i++) d[i] = THREE.DataUtils.toHalfFloat(map.hgt[i]);
-  const t = new THREE.DataTexture(d, w, h, THREE.RedFormat, THREE.HalfFloatType);
-  t.magFilter = t.minFilter = THREE.LinearFilter; t.unpackAlignment = 2; t.needsUpdate = true;
+  const w = map.hgt ? map.hgtW : 1, h = map.hgt ? map.hgtH : 1, d = new Uint16Array(w * h * 4), f = THREE.DataUtils.toHalfFloat;
+  // the height, and how it falls eastward and southward (ready made, so that the ground looks it up once)
+  const at = (x, y) => map.hgt[clamp(y, 0, h - 1) * w + clamp(x, 0, w - 1)];
+  if (map.hgt) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; d[i] = f(at(x, y)); d[i + 1] = f((at(x - 1, y) - at(x + 1, y)) / 16); d[i + 2] = f((at(x, y - 1) - at(x, y + 1)) / 16); }
+  const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat, THREE.HalfFloatType);
+  t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
   return t;
 }
 /** Makes a flat thing follow the ground. */
@@ -213,9 +215,8 @@ const GROUND_FRAG = /* glsl */ `
   // --- high ground: the steep sides are bare rock in layers, with a bright lip on top
   float lift = 0.0, steep = 0.0;
   #ifdef HILLS
-    vec2 he = vec2(7.0) / uHgtSize, huv = vW / uHgtSize;
-    vec2 fall = vec2(texture2D(uHgt, huv - vec2(he.x, 0.0)).r - texture2D(uHgt, huv + vec2(he.x, 0.0)).r, texture2D(uHgt, huv - vec2(0.0, he.y)).r - texture2D(uHgt, huv + vec2(0.0, he.y)).r) / 14.0;
-    lift = texture2D(uHgt, huv).r / 46.0; steep = smoothstep(0.42, 0.66, length(fall));
+    vec4 hgt = texture2D(uHgt, vW / uHgtSize); vec2 fall = hgt.gb;
+    lift = hgt.r / 46.0; steep = smoothstep(0.42, 0.66, length(fall));
     diffuseColor.rgb = mix(diffuseColor.rgb, uHigh, 0.34 * lift * (1.0 - steep)) * (1.0 + 0.06 * lift);
     float hem = smoothstep(0.36, 0.5, length(fall)) * (1.0 - steep);
     diffuseColor.rgb *= 1.0 - 0.30 * hem * (1.0 - smoothstep(0.2, 0.5, lift));            // shade at the foot
@@ -616,7 +617,7 @@ export class Scenery {
   setQuality(q) {
     for (const m of this.plants) if (m.userData.small) m.visible = q > 0;
     for (const f of this.floats) f.visible = q > 0;
-    if (this.wild) this.wild.obj.visible = q > 0;
+    if (this.wild) this.wild.obj.visible = q > 1;
     const m = this.ground.mesh.material;
     m.defines = m.defines || {};
     if (q === 0) m.defines.LOW = 1; else delete m.defines.LOW;
