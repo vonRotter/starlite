@@ -93,6 +93,7 @@ const App = {
       this.renderer.draw(this.cam, this.mode === 'game' ? this.input.viewState() : { hover: null });
       if (this.mode === 'game') {
         this.hud.update(dt);
+        if (g.landTick && !this.paused) g.landTick(dt);
         this.mmT -= dt;
         if (this.mmT <= 0) {
           this.mmT = 0.1;
@@ -251,7 +252,7 @@ const App = {
         <div><h4>${TR('Motstander')}</h4><div class="choices">${opt('enemy', 'random', TR('Tilfeldig'))}${['stjerne', 'summ', 'krystall', 'graa'].map((id) => opt('enemy', id, FACTIONS[id].name)).join('')}</div></div>
         <div><h4>${TR('Hjelper (en venn som spiller på ditt lag)')}</h4><div class="choices">${opt('helper', 'none', TR('Ingen'))}${['stjerne', 'summ', 'krystall'].map((id) => opt('helper', id, FACTIONS[id].name)).join('')}</div></div>
         <div><h4>${TR('Hvor vanskelig?')}</h4><div class="choices">${Object.entries(DIFFICULTIES).map(([k, d]) => opt('difficulty', k, `${d.name}<small>${d.desc}</small>`)).join('')}</div></div>
-        <div><h4>${TR('Kart')}</h4><div class="choices">${MAP_CHOICES.map((t) => opt('theme', t, THEMES[t].name)).join('')}</div></div>
+        <div><h4>${TR('Kart')}</h4><div class="choices">${MAP_CHOICES.map((t) => opt('theme', t, `<span>${THEMES[t].name}<small>${TR(LAYOUTS[t].tip)}</small></span>`, `<img src="${layoutPic(t)}" alt="">`).replace('class="choice', 'class="choice mapcard')).join('')}</div></div>
         </div>
         <div class="row-buttons"><button class="btn white" id="s-back">${TR('Tilbake')}</button><button class="btn big pink" id="s-start">${TR('Start!')}</button></div>`;
       this.show('screen-skirmish', html);
@@ -313,7 +314,7 @@ const App = {
     g.sound = (n) => Sound.play(n);
     g.onMessage = (t, k) => this.hud.toast(t, k);
     g.onSay = (who, t) => this.hud.say(who, t);
-    trickTips(g);
+    trickTips(g); landTips(g);
     g.onEnd = (r) => this.onEnd(r);
     g.onObjective = (o) => {
       if (!o) return;

@@ -508,6 +508,16 @@ const EN = {
   'Halvveis! Og der kommer en regnbyge. Den vasker bort litt fra oss begge.': 'Half-way! And here comes a rain shower. It washes a little away from both of us.',
   'Tretti sekunder igjen! Bip bip!': 'Thirty seconds left! Beep beep!',
   // tricks (js/tricks.js)
+  // the maps of free play
+  'Bygninger må stå på flat, tørr bakke.': 'Buildings must stand on flat, dry ground.',
+  'Står høyt: skudd nedenfra gjør mindre': 'On high ground: shots from below do less',
+  'Nå står vi høyt! Skudd nedenfra gjør mindre skade her oppe.': 'We are on high ground! Shots from below do less damage up here.',
+  'Vi kan vasse her, men malingen skylles bort.': 'We can wade here, but the paint washes away.',
+  'Hold høyden i midten. Der oppe tåler du skuddene nedenfra bedre.': 'Hold the hill in the middle. Up there, shots from below hurt you less.',
+  'Tett skog med smale veier. Det finnes flere veier rundt.': 'Deep woods with narrow lanes. There is more than one way round.',
+  'Begge bor høyt oppe. Tre broer går over kløften i midten.': 'Both homes stand high up. Three bridges cross the rift in the middle.',
+  'Øyer med broer mellom. De som flyr, tar snarveien.': 'Islands joined by bridges. Flyers take the short cut.',
+  'En lagune med en øy i midten. Maling fester seg ikke på grunt vann.': 'A lagoon with an island in the middle. Paint does not stick in shallow water.',
   'Full gass': 'Full Throttle', 'Malingsregn': 'Paint Rain', 'Slimpytt': 'Slime Puddle', 'Hornstorm': 'Horn Charge', 'Glimt': 'Glint', 'Lysboble': 'Light Bubble', 'Gråsuppe': 'Grey Soup', 'Lynnedslag': 'Lightning',
   'Suser rett fram, maler en bred vei og dytter alle unna. Pek dit den skal.': 'Rushes straight ahead, paints a wide road, and shoves everyone aside. Point where it should go.',
   'Skyter opp en sky av maling som plasker ned i sirkelen. Sikt der fienden står tett.': 'Fires a cloud of paint that splashes down in the circle. Aim where the enemy stands close together.',

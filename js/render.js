@@ -94,7 +94,7 @@ class Renderer {
 
   // Wide fields of other colours, and the trodden paths between the places that matter (js/layouts.js).
   drawLand(ctx, map, rng) {
-    const th = map.theme; if (!map.trails.length) return;
+    const th = map.theme;
     ctx.save(); ctx.filter = 'blur(14px)';
     for (let i = 0; i < (map.w * map.h) / 150; i++) {
       const x = rng() * map.pxW, y = rng() * map.pxH, r = 50 + rng() * 120; ctx.fillStyle = rgba(th.zones[i % 2], 0.8);

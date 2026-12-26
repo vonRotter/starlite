@@ -124,6 +124,23 @@ Opened from Couch Party Island, the missions you win are also told to the island
 
 Free play has five maps (Blomsterenga, Summeskogen, Krystallgrotta, Skyøya, and Solstranda), five difficulty levels from *Fredelig* (the computer never attacks) to *Vanskelig*, team colours, and an optional AI helper on your side.
 
+### The maps of free play
+
+Each region has its own land, and is fought over in its own way:
+
+| Map | The land | What it means |
+| --- | --- | --- |
+| Blomsterenga | a hill in the middle with a colour spring on top | whoever holds it takes less from below |
+| Summeskogen | deep forest with lanes and clearings | several ways round, and room for an ambush |
+| Krystallgrotta | both homes high up, and a rift between them with three bridges | the bridges decide |
+| Skyøya | islands in the air, joined by bridges | flyers take the short cut |
+| Solstranda | a lagoon with an island in the middle | one can wade over, but no paint sticks in the shallows |
+
+- **High ground:** a shot from below at somebody on a hill does 25 % less. Blows at close range, flyers, and tricks do not care. A chip on the unit says when it stands high.
+- **Cliffs, water, and the empty air** stop everybody on foot. Buildings need flat, dry ground.
+- Both sides always have exactly the same land: every shape in `js/layouts.js` is laid twice, the second time turned half a round. The edges wander and small woods and ponds move from game to game.
+- The missions have coasts and landmarks of their own (`land` in `js/story.js`), laid round the places their goals need.
+
 ### Stars
 
 Every mission has three stars: one for winning, and two goals that belong to that mission (never be seen in the cave, wake the friends in all three springs, paint the mouth before it has sucked twice). The goals stand in the goals box while you play: gold means met right now, crossed out means lost in this try. They can be won in different tries, and only the first star opens the next mission. With extra help on they are not counted, and the box says so. Twelve stars bring a ruby paint to free play, and all twenty-one a midnight blue one. The rules and numbers are in `js/stars.js`; `tests/campaign.js` prints which stars the stand-in players get (a good plan often gets both goals, an ordinary win none or one).
@@ -137,12 +154,14 @@ js/lang.js        languages: TR() and the English dictionary (keyed by the Norwe
 js/util.js        helpers (random numbers, heap, colours, storage)
 js/data.js        factions, units, buildings, difficulties
 js/map.js         map generation and A* path finding
+js/layouts.js     the land of each map: hills, chasms, woods, lagoons, landmarks, and paths
 js/paint.js       the paint layer and coverage tracking
 js/game.js        simulation: units, combat, gathering, objectives
 js/tricks.js      tricks: what they do, where they land, how the computer uses and dodges them, their pictures
 js/ai.js          computer opponent
 js/models3d.js    glossy 3D models (three.js)
 js/scenery3d.js   the land in 3D: ground, wet paint, water, island edge, trees, light for each region
+js/landmarks3d.js windmills, mushroom houses, castles, wrecks, waterfalls, butterflies, and gulls
 js/render3d.js    three.js renderer, overlay and 3D icons
 js/art.js         2D cartoon art (portraits, 2D fallback)
 js/render.js      2D renderer (fallback, ground texture, minimap)
@@ -161,7 +180,8 @@ All graphics and sounds are generated in code, so the game has no image or audio
 
 ### Graphics
 
-- The island hangs in the sky with an edge of soil and rock. `js/scenery3d.js` draws the ground with one shader: gentle hills (only light and shade, so picking and paths stay exact), thick wet paint with bright edges, stripes on the enemy's paint, and water with depth and foam. Each region has its own palette, light, and plants, which sway in the wind and are instanced.
+- The island hangs in the sky with an edge of soil and rock. `js/scenery3d.js` draws the ground with one shader: small bumps (only light and shade), thick wet paint with bright edges, stripes on the enemy's paint, and water with depth and foam. Each region has its own palette, light, and plants, which sway in the wind and are instanced.
+- **High ground is real**: `map.heightAt` gives the height, the renderer lifts everything by it, flat things (rings, shade, footprints) are draped over it in the vertex shader, and `onLand` finds the point under the pointer, so clicks are exact on hills too. The coast and the holes in the land are traced from the tiles, and get walls of rock that hang down.
 - **Figures stand clear of paint in their own colour**: a dark outline, a thin white edge outside it, a dark foot, and paint a shade deeper than the figures. The white edge is drawn right after the ground and leaves no depth, so it never shows on top of another figure.
 - Units are drawn 1.6 times their collision size so they are easy to see. At most three messages show at once; a goal's tip shows only in the goals box.
 - **Detail steps down by itself** (`watchSpeed`): when frames take longer than 30 ms for a while, smaller shadows first, then no shadows, small plants, or fine paint. The screen shake is off for people who prefer reduced motion.
@@ -182,6 +202,7 @@ node tests/island.js  # what Couch Party Island hears: missions won, written onc
 node tests/voice.js   # read-aloud speaks only with a voice for the language
 node tests/paint.js   # every paint rule, painters, springs, rain, and the same army on three grounds
 node tests/tricks.js    # each trick, charging, stepping out, the computer's use of them, buttons and keys
+node tests/maps.js      # each map: fair, everything reachable, flat homes, high ground, shallows, clicks on hills
 node tests/missions.js  # each mission's own rule, old saves, extra help, and the detail levels
 node tests/stars.js     # the stars of every mission, what is kept, and the colours they bring
 node tests/campaign.js 1,2 5  # stand-in players play missions 1 and 2 five times each (default: all, three times)

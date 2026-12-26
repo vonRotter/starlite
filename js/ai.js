@@ -129,6 +129,7 @@ class AI {
     if (threat) {
       const defenders = army.filter((u) => !u.tired && (!u.aiAttack || dist(u.x, u.y, threat.x, threat.y) < 500));
       const idle = defenders.filter((u) => u.state !== 'attack');
+      for (const u of idle) u.pace = 0;
       if (idle.length) g.cmdMove(idle, threat.x, threat.y, true);
       return;
     }
@@ -212,10 +213,18 @@ class AI {
     }
   }
 
+  /** Goes together, no faster than the slowest: an army that arrives in a long line loses one by one. */
+  march(units, x, y) {
+    if (!units.length) return;
+    const pace = this.paint >= 1 ? Math.min(...units.map((u) => u.def.speed)) * 1.06 : 0;
+    for (const u of units) u.pace = pace;
+    this.g.cmdMove(units, x, y, true);
+  }
+
   // With painters along, the army first gathers on a freshly painted place just outside the target's reach.
   startAttack(units, tgt, home) {
     const g = this.g, brushes = units.filter((u) => u.def.painter);
-    if (this.paint < 2 || !brushes.length || units.length < 5) { g.cmdMove(units, tgt.x, tgt.y, true); return; }
+    if (this.paint < 2 || !brushes.length || units.length < 5) { this.march(units, tgt.x, tgt.y); return; }
     let cx = 0, cy = 0;
     for (const u of units) { cx += u.x; cy += u.y; }
     cx /= units.length; cy /= units.length;
@@ -230,10 +239,10 @@ class AI {
       }
       last = p;
     }
-    if (!spot || dist(spot.x, spot.y, cx, cy) < 200) { g.cmdMove(units, tgt.x, tgt.y, true); return; }
+    if (!spot || dist(spot.x, spot.y, cx, cy) < 200) { this.march(units, tgt.x, tgt.y); return; }
     this.op = { x: spot.x, y: spot.y, tgt, t: g.time, units: units.slice() };
     g.cmdPaint(brushes, spot.x, spot.y, false, 110);
-    g.cmdMove(units.filter((u) => !u.def.painter), spot.x, spot.y, true);
+    this.march(units.filter((u) => !u.def.painter), spot.x, spot.y);
   }
   runOp() {
     const g = this.g, op = this.op, side = g.teams[this.team].side;
@@ -244,7 +253,7 @@ class AI {
     const waited = g.time - op.t;
     if ((there > 0.7 && painted > 0.55) || waited > 55 || (there > 0.7 && !op.units.some((u) => u.def.painter))) {
       const tgt = op.tgt.dead ? this.pickTarget(op.units[0]) : op.tgt;
-      if (tgt) g.cmdMove(op.units, tgt.x, tgt.y, true);
+      if (tgt) this.march(op.units, tgt.x, tgt.y);
       this.op = null;
     }
   }
@@ -266,7 +275,7 @@ class AI {
     }
   }
   goHome(u, blds) {
-    let best = blds[0], bd = Infinity;
+    let best = blds[0], bd = Infinity; u.pace = 0;
     for (const b of blds) { const d = dist(b.x, b.y, u.x, u.y); if (d < bd) { bd = d; best = b; } }
     this.g.cmdMove([u], best.x, best.y + best.radius + 24, false);
   }

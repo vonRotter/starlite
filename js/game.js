@@ -748,7 +748,7 @@ class Game {
   }
 
   speedOf(u) {
-    let s = u.def.speed;
+    let s = u.pace && u.state === 'move' ? Math.min(u.pace, u.def.speed) : u.def.speed; // (pace: an army that keeps together)
     if (u.speedMult && u.state === 'move') s *= u.speedMult;
     const on = this.groundOf(u);
     if (on > 0) s *= PAINT.ownSpeed;

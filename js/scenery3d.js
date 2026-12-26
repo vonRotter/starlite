@@ -12,7 +12,7 @@ const time = { value: 0 }; // shared clock for wind and water
 export const LOOK = {
   eng: { // a bright spring morning
     sky: ['#24306e', '#4858a8', '#8f7cc9'], glow: ['255,190,220', '120,200,255', '255,230,150'], stars: 0.6,
-    sun: '#fff1d2', sunI: 2.35, dir: [-620, 900, 330], hemi: ['#f3f8ff', '#7d6aa0'], hemiI: 1.0, soil: ['#8a5a3c', '#6d4a55', '#4b3a5e'], shore: '#e6d79a', lip: '#5fae4e', relief: 1, cliff: ['#c79a66', '#8a5f48'],
+    sun: '#fff1d2', sunI: 2.35, dir: [-620, 900, 330], hemi: ['#f3f8ff', '#7d6aa0'], hemiI: 1.0, soil: ['#8a5a3c', '#6d4a55', '#4b3a5e'], shore: '#e6d79a', lip: '#5fae4e', relief: 1, cliff: ['#c79a66', '#8a5f48'], high: '#f0ef86',
   },
   skog: { // green shade with low golden light
     sky: ['#0f2a33', '#1f4a4a', '#4b6b45'], glow: ['160,255,170', '255,220,120', '70,160,150'], stars: 0.4,
@@ -20,7 +20,7 @@ export const LOOK = {
   },
   grotte: { // cool half-dark, lit by the crystals
     sky: ['#0d0a26', '#1b1244', '#3a1c5e'], glow: ['94,230,255', '255,110,210', '150,110,255'], stars: 0.25,
-    sun: '#c9d2ff', sunI: 1.55, dir: [-260, 1000, 420], hemi: ['#b9b2ff', '#5a2f78'], hemiI: 0.95, soil: ['#5b4a86', '#41346c', '#2a2150'], shore: '#8d7fc0', lip: '#8272b5', relief: 1.8, cliff: ['#d9c8ff', '#4a3a92'], tone: '#a99ad6',
+    sun: '#c9d2ff', sunI: 1.55, dir: [-260, 1000, 420], hemi: ['#b9b2ff', '#5a2f78'], hemiI: 0.95, soil: ['#5b4a86', '#41346c', '#2a2150'], shore: '#8d7fc0', lip: '#8272b5', relief: 1.8, cliff: ['#c9a6ff', '#33246e'], high: '#f0b8f4', tone: '#a99ad6',
   },
   sky: { // high up, white and clear
     sky: ['#4b6fc4', '#86a8e8', '#f3c9dd'], glow: ['255,255,255', '255,210,230', '200,230,255'], stars: 0.35,
@@ -28,7 +28,7 @@ export const LOOK = {
   },
   strand: { // late afternoon by the sea
     sky: ['#3a2a68', '#a4507e', '#f29a6b'], glow: ['255,190,120', '255,120,150', '255,230,170'], stars: 0.45,
-    sun: '#ffd49a', sunI: 2.5, dir: [-900, 560, 260], hemi: ['#fff0e0', '#8a5a94'], hemiI: 0.95, soil: ['#d0a268', '#a87550', '#744a4e'], shore: '#fff3c9', lip: '#e3bf7c', relief: 1.2, cliff: ['#e8b878', '#a9704c'],
+    sun: '#ffd49a', sunI: 2.5, dir: [-900, 560, 260], hemi: ['#fff0e0', '#8a5a94'], hemiI: 0.95, soil: ['#d0a268', '#a87550', '#744a4e'], shore: '#fff3c9', lip: '#e3bf7c', relief: 1.2, cliff: ['#e8b878', '#a9704c'], high: '#fff3cf',
   },
 };
 
@@ -214,14 +214,14 @@ const GROUND_FRAG = /* glsl */ `
     vec2 he = vec2(7.0) / uHgtSize, huv = vW / uHgtSize;
     vec2 fall = vec2(texture2D(uHgt, huv - vec2(he.x, 0.0)).r - texture2D(uHgt, huv + vec2(he.x, 0.0)).r, texture2D(uHgt, huv - vec2(0.0, he.y)).r - texture2D(uHgt, huv + vec2(0.0, he.y)).r) / 14.0;
     lift = texture2D(uHgt, huv).r / 46.0; steep = smoothstep(0.42, 0.66, length(fall));
-    diffuseColor.rgb *= 1.0 + 0.15 * lift;
-    float hem = smoothstep(0.02, 0.25, length(fall)) * (1.0 - steep);
+    diffuseColor.rgb = mix(diffuseColor.rgb, uHigh, 0.34 * lift * (1.0 - steep)) * (1.0 + 0.06 * lift);
+    float hem = smoothstep(0.36, 0.5, length(fall)) * (1.0 - steep);
     diffuseColor.rgb *= 1.0 - 0.30 * hem * (1.0 - smoothstep(0.2, 0.5, lift));            // shade at the foot
     diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.16 + 0.03, hem * smoothstep(0.6, 0.9, lift));
     float layer = 0.5 + 0.5 * sin(lift * 15.0 + (rip - 0.5) * 7.0);
     vec3 wall = mix(uCliff2, uCliff, smoothstep(0.0, 0.9, lift)) * (0.8 + 0.28 * smoothstep(0.35, 0.65, layer)) * (0.92 + 0.2 * rip);
     diffuseColor.rgb = mix(diffuseColor.rgb, wall, steep);
-    diffuseColor.rgb *= 1.0 - 0.5 * smoothstep(0.12, 0.35, length(fall)) * smoothstep(0.76, 0.86, lift) * (1.0 - smoothstep(0.92, 0.985, lift)); // a dark line along the edge
+    diffuseColor.rgb *= 1.0 - 0.5 * smoothstep(0.38, 0.5, length(fall)) * smoothstep(0.76, 0.86, lift) * (1.0 - smoothstep(0.92, 0.985, lift)); // a dark line along the edge
     tilt = mix(tilt, vec2(0.0), steep) + fall * 1.05;
   #endif
   float inMap = 1.0 - smoothstep(0.0, 7.0, length(max(max(-vW, vW - uSize), 0.0)));
@@ -319,7 +319,7 @@ function buildGround(r, game, L, C) {
   const water = new THREE.Color(th.water);
   const u = {
     uSize: { value: new THREE.Vector2(W, H) }, uLand: { value: landTexture(map) }, uPaint: { value: null }, uOwn: { value: null }, uRip: { value: ripples() }, uTime: time,
-    uCoast: { value: C.tex }, uCoastSize: { value: new THREE.Vector2(C.gw, C.gh) }, uHgt: relief.uHgt, uHgtSize: relief.uHgtSize, uCliff: c(L.cliff[0]), uCliff2: c(L.cliff[1]),
+    uCoast: { value: C.tex }, uCoastSize: { value: new THREE.Vector2(C.gw, C.gh) }, uHgt: relief.uHgt, uHgtSize: relief.uHgtSize, uCliff: c(L.cliff[0]), uCliff2: c(L.cliff[1]), uHigh: c(L.high || '#ffffff'),
     uRelief: { value: L.relief }, uTone: c(L.tone || '#ffffff'), uUnder: c(shade(th.ground[0], -0.45)), uShore: c(L.shore), uLip: c(L.lip),
     uShallow: { value: water.clone().lerp(new THREE.Color(th.waterLight), 0.35) }, uDeep: { value: water.clone().multiplyScalar(0.42).lerp(new THREE.Color('#1d3f9c'), 0.35) },
   };
@@ -331,7 +331,7 @@ function buildGround(r, game, L, C) {
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec2 vW; uniform vec2 uSize, uCoastSize, uHgtSize; uniform sampler2D uLand, uPaint, uOwn, uRip, uCoast, uHgt; uniform float uTime, uRelief;
-        uniform vec3 uCliff, uCliff2, uTone, uUnder, uShore, uLip, uShallow, uDeep;`)
+        uniform vec3 uHigh, uCliff, uCliff2, uTone, uUnder, uShore, uLip, uShallow, uDeep;`)
       .replace('#include <normal_fragment_maps>', GROUND_FRAG)
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += glow;');
   };

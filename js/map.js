@@ -225,7 +225,8 @@ function generateMap(opts) {
     .concat(fields.map((f) => ({ x: f.tx + 1, y: f.ty + 1, r: 5 })))
     .concat(springs.map((p) => ({ x: p.tx + 0.5, y: p.ty + 0.5, r: lay ? 3.4 : 4.2 })))
     .concat(opts.clear || []);
-  const isClear = (x, y) => clear.some((c) => (x - c.x) ** 2 + (y - c.y) ** 2 < c.r * c.r);
+  const isNear = (x, y) => clear.some((c) => (x - c.x) ** 2 + (y - c.y) ** 2 < c.r * c.r);
+  const isClear = lay ? (x, y) => isNear(x, y) || isNear(w - x, h - y) : isNear; // (a layout is the same for both sides)
 
   // Every base must reach every other base (and every expansion field).
   const targets = centers.concat(fields.map((f) => ({ x: f.tx + 1, y: f.ty + 1 })), springs.map((p) => ({ x: p.tx, y: p.ty })), (opts.clear || []).map((c) => ({ x: Math.floor(c.x), y: Math.floor(c.y) })));
@@ -259,25 +260,29 @@ function generateMap(opts) {
     const changed = [];
     for (let y = Math.floor(cy - r - 1); y <= cy + r + 1; y++) {
       for (let x = Math.floor(cx - r - 1); x <= cx + r + 1; x++) {
-        if (!map.inBounds(x, y) || isClear(x, y)) continue;
+        if (!map.inBounds(x, y) || (lay ? isClear(x + 0.5, y + 0.5) : isClear(x, y))) continue;
         const d = Math.sqrt((x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2) + (rng() - 0.5) * 0.9;
         if (!(d < r)) continue;
         for (const [a, b] of lay ? [[x, y], [w - 1 - x, h - 1 - y]] : [[x, y]]) { // (in a layout both sides get the same)
           const i = b * w + a;
-          if (map.tiles[i] === T_GROUND && !isClear(a, b) && !(map.high && (map.ramp[i] >= 0 || (type === T_WATER && map.high[i])))) { map.tiles[i] = type; changed.push(i); }
+          if (map.tiles[i] === T_GROUND && !(map.high && (map.ramp[i] >= 0 || (type === T_WATER && map.high[i])))) { map.tiles[i] = type; changed.push(i); }
         }
       }
     }
     if (!connected()) for (const c of changed) map.tiles[c] = T_GROUND;
   }
   // Remove lonely single obstacle tiles; they look odd.
+  const lonely = [];
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const t = map.tiles[y * w + x];
     if (t !== T_ROCK && t !== T_WATER) continue;
     let same = 0;
     for (let k = 0; k < 4; k++) if (map.inBounds(x + DIRS8[k][0], y + DIRS8[k][1]) && map.tiles[(y + DIRS8[k][1]) * w + x + DIRS8[k][0]] === t) same++;
-    if (same === 0) map.tiles[y * w + x] = T_GROUND;
+    if (same === 0) lonely.push(y * w + x);
   }
+  for (const i of lonely) map.tiles[i] = T_GROUND;
+
+  if (opts.land) dressLand(map, opts.land, isClear, connected);
 
   // Crystal fields: an arc behind each base, facing away from the map centre.
   const crystals = [];
@@ -324,11 +329,15 @@ function generateMap(opts) {
       color: th.decoColors[Math.floor(rng() * th.decoColors.length)], s: 0.7 + rng() * 0.6, r: rng(),
     });
   }
-  map.expansions = expansions;
+  map.expansions = expansions; map.layout = lay ? opts.layout : null;
   if (lay) {
     const P = (c) => ({ x: (c.x + 0.5) * TILE, y: (c.y + 0.5) * TILE }), H = centers.slice(0, 2).map(P), S = springs.map((p) => P({ x: p.tx, y: p.ty }));
     const near = (p) => { const d = H.map((q) => dist(p.x, p.y, q.x, q.y)); return Math.abs(d[0] - d[1]) < 60 ? H : [H[d[0] < d[1] ? 0 : 1]]; };
     if (H.length > 1) layTrails(map, [[H[0], H[1]], ...[...centers.slice(starts).map(P), ...S].flatMap((p) => near(p).map((q) => [q, p]))]);
+  }
+  else if ((opts.bases || []).length > 1) { // (a mission: the paths are only for the eye)
+    const P = (c) => ({ x: (c.x + 0.5) * TILE, y: (c.y + 0.5) * TILE }), H = centers.slice(0, starts).map(P);
+    layTrails(map, [[H[0], H[1]], ...springs.map((p) => P({ x: p.tx, y: p.ty })).map((p) => [H.reduce((a, b) => (dist(p.x, p.y, b.x, b.y) < dist(p.x, p.y, a.x, a.y) ? b : a)), p])]);
   }
   return { map, crystals };
 }

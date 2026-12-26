@@ -157,7 +157,8 @@ const MISSIONS = [
     setup() {
       const w = 44, h = 32;
       return {
-        map: { w, h, seed: 101, theme: 'eng', bases: [{ tx: 4, ty: 13 }, { tx: 35, ty: 13 }], density: 0.06, springs: [{ tx: 21, ty: 16 }] },
+        map: { w, h, seed: 101, theme: 'eng', bases: [{ tx: 4, ty: 13 }, { tx: 35, ty: 13 }], density: 0.06, springs: [{ tx: 21, ty: 16 }],
+          land: [['void', 4.5, [[-1, -2], [7, -3]]], ['void', 5, [[45, 33], [37, 35]]], ['void', 4.4, [[45, -1]]], ['void', 3.6, [[15, 34], [21, 34]]], ['void', 4, [[-1, 33]]], ['mark', 'mill', 25, 7, 1.7]] },
         teams: [
           { faction: 'stjerne', color: 'orange', isPlayer: true, start: { tx: 4, ty: 13 }, crystals: 200 },
           { faction: 'graa', color: 'grey', name: 'Støvdott-leiren' },
@@ -212,7 +213,8 @@ const MISSIONS = [
     setup() {
       const w = 54, h = 40, starts = [{ tx: 4, ty: 4 }, { tx: w - 8, ty: h - 8 }];
       return {
-        map: { w, h, seed: 202, theme: 'skog', bases: starts, expansions: expansionSpots(w, h, starts), springs: [{ tx: 18, ty: 26 }, { tx: 35, ty: 13 }] },
+        map: { w, h, seed: 202, theme: 'skog', bases: starts, expansions: expansionSpots(w, h, starts), springs: [{ tx: 18, ty: 26 }, { tx: 35, ty: 13 }],
+          land: [['void', 3.4, [[17, -1], [16, -1]]], ['void', 3.6, [[39, -1]]], ['void', 3.4, [[-1, 13]]], ['void', 3.4, [[55, 25]]], ['void', 4, [[15, 41], [18, 41]]], ['void', 3.6, [[39, 41]]], ['mark', 'shroom', 21, 18, 1.7], ['mark', 'shroom', 34, 24, 1.7]] },
         teams: [
           { faction: 'stjerne', color: 'orange', isPlayer: true, start: starts[0], crystals: 150 },
           { faction: 'summ', color: 'grey', gloom: true, name: 'Grå Summere', start: starts[1], ai: 'supersnill' },
@@ -275,6 +277,7 @@ const MISSIONS = [
         stealth: true,
         map: {
           w, h, seed: 303, theme: 'grotte', springs: lights, bases: [{ tx: 43, ty: 4 }], crystalsPerBase: 0, density: 0.12,
+          land: [['void', 7, [[-1, -1], [4, -3]]], ['void', 4, [[19, -1], [26, -2]]], ['void', 6, [[55, 40]]], ['void', 3.6, [[-1, 19]]], ['void', 3.4, [[18, 41]]], ['mark', 'geode', 14, 8, 1.8], ['mark', 'geode', 46, 29, 1.8]],
           clear: [{ x: 5, y: 34, r: 5 }, ...rounds.flatMap((r) => r.way).map((p) => ({ x: p.x / TILE, y: p.y / TILE, r: 2.4 }))],
         },
         teams: [
@@ -371,7 +374,8 @@ const MISSIONS = [
       const storm = ['stovdott', 'stovdott', 'stovdott', 'graabot', 'graabot', 'taakesky']; // the last one: a group to every well, and one to the heart
       const RATE = [-0.2, 0.14, 0.28, 0.43]; // charge a second, with that many wells
       return {
-        map: { w, h, seed: 404, theme: 'strand', bases: [{ tx: 6, ty: 16 }, { tx: w - 6, ty: 16 }], density: 0.07, springs: [{ tx: 21, ty: 7 }, { tx: 25, ty: 18 }, { tx: 21, ty: 29 }] },
+        map: { w, h, seed: 404, theme: 'strand', bases: [{ tx: 6, ty: 16 }, { tx: w - 6, ty: 16 }], density: 0.07, springs: [{ tx: 21, ty: 7 }, { tx: 25, ty: 18 }, { tx: 21, ty: 29 }],
+          land: [['water', 4, [[33, -2], [39, -1]]], ['water', 4.4, [[32, h + 1], [38, h + 1]]], ['void', 4.6, [[w + 1, -1]]], ['void', 4.6, [[w + 1, h + 1]]], ['void', 4.6, [[-1, -1]]], ['void', 4.6, [[-1, h + 1]]], ['mark', 'wreck', 33, 5.5, 1.7], ['mark', 'palms', 31, 28, 1.3]] },
         teams: [
           { faction: 'krystall', color: 'teal', isPlayer: true, start: { tx: 6, ty: 16 }, crystals: 300 },
           { faction: 'graa', color: 'grey', name: 'Gråskoddas hær', noDefeat: true },
@@ -450,7 +454,8 @@ const MISSIONS = [
       const parts = (g) => (g.machine || []).filter((b) => !b.dead);
       return {
         rainbow: true,
-        map: { w, h, seed: 505, theme: 'sky', bases: starts, expansions: expansionSpots(w, h, starts), springs: [{ tx: 24, ty: 32 }, { tx: 24, ty: 13 }, { tx: 33, ty: 22 }] },
+        map: { w, h, seed: 505, theme: 'sky', bases: starts, expansions: expansionSpots(w, h, starts), springs: [{ tx: 24, ty: 32 }, { tx: 24, ty: 13 }, { tx: 33, ty: 22 }],
+          land: [['void', 4.4, [[16, -1], [20, -1]]], ['void', 4.6, [[43, -1]]], ['void', 4.4, [[16, h + 1], [20, h + 1]]], ['void', 4.6, [[44, h + 1]]], ['void', 4, [[-1, 14]]], ['void', 4, [[-1, 32]]], ['void', 4.6, [[w + 1, 12]]], ['void', 4.6, [[w + 1, 34]]], ['void', 2.6, [[17, 17], [19, 21]]], ['void', 2.8, [[39, 31], [42, 34]]], ['void', 2.6, [[39, 13], [42, 12]]], ['mark', 'castle', 16.5, 33, 1.6]] },
         teams: [
           { faction: 'stjerne', color: 'orange', isPlayer: true, start: starts[0], crystals: 200, allies: [1, 3] },
           { faction: 'summ', color: 'pink', name: 'Summerne', start: starts[1], ai: 'lett', allies: [0, 3] },
@@ -513,6 +518,7 @@ const MISSIONS = [
       ];
       return {
         map: { w, h, seed: 606, theme: 'skog', density: 0.09, carve: river, springs: [{ tx: 14, ty: 19 }, { tx: 40, ty: 19 }, { tx: 65, ty: 19 }],
+          land: [['void', 5, [[-1, 22], [0, 30]]], ['void', 3.4, [[17, -1]]], ['void', 4, [[40, 33], [43, 33]]], ['void', 5, [[81, 21], [80, 30]]], ['void', 3.4, [[67, -1]]], ['void', 3, [[35, -1]]], ['mark', 'shroom', 20, 11, 1.7], ['mark', 'shroom', 47, 15, 1.7], ['mark', 'shroom', 70, 24, 1.7]],
           clear: [{ x: 5, y: 9, r: 6 }, { x: 75, y: 8, r: 5 }, ...[[27, 7], [27, 25], [54, 8], [54, 24]].map(([x, y]) => ({ x, y, r: 4.2 })), ...camps.map((c) => ({ x: c.at.x / TILE, y: c.at.y / TILE, r: 3 }))] },
         teams: [
           { faction: 'stjerne', color: 'orange', isPlayer: true, noDefeat: true, crystals: 0, allies: [2] },
@@ -610,7 +616,8 @@ const MISSIONS = [
       const cov = (g, t) => 100 * g.paint.coverage(t);
       return {
         peace: true,
-        map: { w, h, seed: 707, theme: 'eng', bases: starts, density: 0.07, springs: [{ tx: 12, ty: 10 }, { tx: 24, ty: 18 }, { tx: 36, ty: 26 }] },
+        map: { w, h, seed: 707, theme: 'eng', bases: starts, density: 0.07, springs: [{ tx: 12, ty: 10 }, { tx: 24, ty: 18 }, { tx: 36, ty: 26 }],
+          land: [['void', 6, [[-1, -1], [2, -2]]], ['void', 6, [[49, 37], [46, 38]]], ['void', 3.4, [[23, -1]]], ['void', 3.4, [[25, 37]]], ['void', 3.2, [[-1, 15]]], ['void', 3.2, [[49, 21]]], ['mark', 'mill', 17, 22, 1.7], ['mark', 'mill', 31, 14, 1.7]] },
         teams: [
           { faction: 'summ', color: 'pink', isPlayer: true, start: starts[0], crystals: 400, workers: 5 },
           { faction: 'stjerne', color: 'orange', name: 'Kaptein Stella', start: starts[1], ai: 'lett', crystals: 200, workers: 5 },
