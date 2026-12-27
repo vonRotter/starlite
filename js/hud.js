@@ -8,12 +8,14 @@ class HUD {
     this.el = {
       root: $('hud'), crystals: $('crystals'), units: $('unitcount'), paint: $('paintbar'),
       objectives: $('objectives'), toasts: $('toasts'), say: $('say'), sel: $('selinfo'), cmds: $('commands'),
-      springs: $('springs'), sound: $('btn-sound'), pause: $('btn-pause'),
+      springs: $('springs'), race: $('race'), sound: $('btn-sound'), pause: $('btn-pause'),
     };
     this.dirty = true;
     this.sig = '';
     this.cmdList = [];
     this.t = 0; this.paintT = 0; this.objT = 0;
+    // the tanks of the spring race are a button too: it shows the spring that bubbles over
+    this.el.race.addEventListener('click', () => { const g = this.game, p = g && g.race && (g.race.hot ? g.race.hot.p : g.nextHot()); if (p) this.input.centerOn(p.x, p.y); });
     this.el.cmds.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 
@@ -27,6 +29,12 @@ class HUD {
     document.querySelector('.ico-crystal').style.backgroundImage = `url(${this.crystalIcon()})`;
     document.querySelector('.ico-spring').style.backgroundImage = `url(${this.springIcon(P.color)})`;
     this._spHtml = null;
+    this.el.race.classList.toggle('hidden', !game.race); this.el.root.classList.toggle('racing', !!game.race);
+    if (game.race) {
+      const them = game.teams[game.rivalOf(game.player)];
+      this.el.race.querySelector('.us i').style.backgroundColor = P.color.main; this.el.race.querySelector('.them i').style.backgroundColor = them.color.main;
+      document.querySelector('.ico-hot').style.backgroundImage = `url(${this.springIcon({ main: '#ffcf0a', light: '#fff3b0', dark: '#b88f00' })})`;
+    }
     document.querySelector('.ico-unit').style.backgroundImage = `url(${Art.icon('unit', P.f.worker, P.colorKey, 48)})`;
     this.renderObjectives();
   }
@@ -111,6 +119,7 @@ class HUD {
       const html = sp.map((p) => `<i style="background:${p.owner >= 0 ? g.teams[p.owner].color.main : '#fff'}" class="${p.owner === g.player ? 'mine' : ''}"></i>`).join('');
       if (html !== this._spHtml) { this._spHtml = html; this.el.springs.querySelector('.pips').innerHTML = html; }
     }
+    if (g.race) this.updateTanks();
     this.objT -= dt;
     if (this.objT <= 0) { this.objT = 0.25; this.renderObjectives(); }
     const sig = this.signature();
@@ -120,6 +129,15 @@ class HUD {
       this.renderCommands();
     }
     this.updateTricks();
+  }
+
+  /** The two tanks, filling towards each other, and between them how long until a spring bubbles over, or for how long it still does. */
+  updateTanks() {
+    const g = this.game, el = this.el.race, h = g.race.hot, A = g.tank(g.player), B = g.tank(g.rivalOf(g.player));
+    for (const [side, v] of [['us', A], ['them', B]]) { const q = el.querySelector('.' + side); q.firstChild.style.width = `${Math.min(100, (100 * v) / RACE.goal)}%`; const n = String(Math.floor(Math.min(v, RACE.goal))); if (q.lastChild.textContent !== n) q.lastChild.textContent = n; q.classList.toggle('near', v >= RACE.goal * 0.8); }
+    const sec = Math.max(0, Math.ceil(h ? (h.on ? h.to : h.from) - g.time : g.race.at - g.time)), n = String(sec), b = el.querySelector('.spout b');
+    if (b.textContent !== n) b.textContent = n;
+    el.classList.toggle('soon', !!h && !h.on); el.classList.toggle('hot', !!h && h.on);
   }
 
   // How far the tricks of the picked units have charged: how many are ready, and a bar for the next one.

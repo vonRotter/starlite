@@ -234,7 +234,7 @@ const App = {
   },
 
   showSkirmish() {
-    const s = Object.assign({ faction: 'stjerne', color: 'orange', enemy: 'random', helper: 'none', difficulty: 'lett', theme: 'eng' },
+    const s = Object.assign({ faction: 'stjerne', color: 'orange', enemy: 'random', helper: 'none', difficulty: 'lett', theme: 'eng', mode: 'paint' },
       safeStorageGet('starlite.skirmish', {}));
     if (!colorOpen(s.color, this.progress)) s.color = 'orange';
     const render = () => {
@@ -247,6 +247,7 @@ const App = {
       };
       const opt = (key, v, label, extra = '') => `<button class="choice ${s[key] === v ? 'sel' : ''}" data-k="${key}" data-v="${v}">${extra}${label}</button>`;
       const html = `<h2>${TR('Fri lek')}</h2><div class="panel setup">
+        <div><h4>${TR('Hvordan vinner man?')}</h4><div class="choices">${opt('mode', 'paint', `<span>${TR('Fargeslag')}<small>${TR('Mal over alle bygningene til motstanderen.')}</small></span>`, `<img src="${Art.icon('building', 'skyslottet', 'grey', 64)}" alt="">`).replace('class="choice', 'class="choice faction')}${opt('mode', 'race', `<span>${TR('Kildekamp')}<small>${TR('Hold fargekildene og fyll tanken din først. Av og til bobler en kilde over, og da gjelder det å være der.')}</small></span>`, `<img src="${this.hud.springIcon(COLORS[s.color])}" alt="">`).replace('class="choice', 'class="choice faction')}</div></div>
         <div><h4>${TR('Velg ditt folk')}</h4><div class="choices">${['stjerne', 'summ', 'krystall'].map((id) => fac(id, s.faction === id, 'faction')).join('')}</div></div>
         <div><h4>${TR('Velg farge')}</h4><div class="choices">${PLAYER_COLORS.filter((c) => colorOpen(c, this.progress)).map((c) => `<span class="swatch ${s.color === c ? 'sel' : ''}" data-k="color" data-v="${c}" title="${COLORS[c].name}" style="background:${COLORS[c].main}"></span>`).join('')}</div></div>
         <div><h4>${TR('Motstander')}</h4><div class="choices">${opt('enemy', 'random', TR('Tilfeldig'))}${['stjerne', 'summ', 'krystall', 'graa'].map((id) => opt('enemy', id, FACTIONS[id].name)).join('')}</div></div>
@@ -280,7 +281,7 @@ const App = {
     const enemyColor = pickColor(enemy);
     const cfg = skirmishConfig({
       faction: s.faction, color: s.color, enemy, enemyColor, helper, helperColor,
-      difficulty: s.difficulty, theme: s.theme, seed: Math.floor(Math.random() * 100000),
+      difficulty: s.difficulty, theme: s.theme, mode: s.mode, seed: Math.floor(Math.random() * 100000),
     });
     this.startGame(cfg, { type: 'skirmish', settings: s });
   },
@@ -443,6 +444,7 @@ const App = {
         ${isCampaign && win ? this.starReport(g) : ''}
         ${win ? '' : `<p style="font-size:20px;margin-top:0">${g.failText || TR('Det gikk ikke denne gangen, men du kan prøve igjen!')}</p>`}
         <div class="stats">
+          ${g.race ? `<span>${TR('Tanken din')}</span><b>${Math.floor(Math.min(RACE.goal, g.tank(g.player)))}</b><span>${TR('Motstanderens tank')}</span><b>${Math.floor(Math.min(RACE.goal, g.tank(g.rivalOf(g.player))))}</b>` : ''}
           <span>${TR('Krystaller samlet')}</span><b>${Math.floor(P.gathered)}</b>
           <span>${TR('Enheter laget')}</span><b>${P.made}</b>
           <span>${TR('Fiender malt over')}</span><b>${P.killed}</b>

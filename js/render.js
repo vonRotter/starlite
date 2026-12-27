@@ -271,6 +271,8 @@ class Renderer {
       ctx.save(); ctx.translate(p.x, p.y);
       Art.drawSpring(ctx, p.owner >= 0 ? g.teams[p.owner].color : null, t);
       ctx.restore();
+      const h = g.race && g.race.hot;
+      if (h && h.p === p) { ctx.strokeStyle = '#ffcf0a'; ctx.lineWidth = 7; ctx.beginPath(); ctx.arc(p.x, p.y, p.r + 16, -Math.PI / 2, -Math.PI / 2 + TAU * (h.on ? (h.to - g.time) / RACE.last : 1 - (h.from - g.time) / RACE.warn)); ctx.stroke(); }
     }
 
     // Crystals
@@ -556,6 +558,11 @@ class Renderer {
       m.fillRect((b.x - S / 2) * sx - 1, (b.y - S / 2) * sy - 1, S * sx + 2, S * sy + 2);
       m.fillStyle = g.teams[b.team].color.main;
       m.fillRect((b.x - S / 2) * sx, (b.y - S / 2) * sy, S * sx, S * sy);
+    }
+    if (g.race) for (const p of g.springs) {
+      const hot = g.race.hot && g.race.hot.p === p, x = p.x * sx, y = p.y * sy;
+      m.beginPath(); m.arc(x, y, 4.5, 0, TAU); m.fillStyle = p.owner >= 0 ? g.teams[p.owner].color.main : '#ffffff'; m.fill(); m.strokeStyle = OUTLINE; m.lineWidth = 1.5; m.stroke();
+      if (hot) { const k = (g.time * (g.race.hot.on ? 1.6 : 0.8)) % 1; m.strokeStyle = '#ffcf0a'; m.lineWidth = 3; m.globalAlpha = 1 - k * 0.7; m.beginPath(); m.arc(x, y, 6 + k * 11, 0, TAU); m.stroke(); m.globalAlpha = 1; }
     }
     for (const u of g.units) {
       m.fillStyle = OUTLINE;

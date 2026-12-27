@@ -11,6 +11,7 @@ class Game {
   //   teams: [{faction, color, name, isPlayer, ai (difficulty key) | null, allies:[ids],
   //            gloom, start:{tx,ty} | null, workers, crystals, noDefeat}],
   //   objectives: [...], protect: buildingType, onStart(game), script(game, dt), speed,
+  //   race: true (the first full tank wins, js/race.js),
   //   springs: [{tx,ty,r}] colour springs, peace: true (nobody fights, only paint counts), help: true (the player's units take less)
   // }
   constructor(cfg) {
@@ -86,6 +87,7 @@ class Game {
     }
     this.mission = cfg.mission ?? null; // its number, for the goal stars (js/stars.js)
     this.objectives = (cfg.objectives || [{ type: 'destroyAll' }]).map((o) => Object.assign({ done: false }, o));
+    this.race = null; if (cfg.race) this.startRace(); // the spring race (js/race.js)
     if (cfg.onStart) cfg.onStart(this);
   }
 
@@ -154,7 +156,7 @@ class Game {
     return p;
   }
   updateSpring(p, dt) {
-    if (p.owner >= 0 && !p.quiet) {
+    if (p.owner >= 0 && !p.quiet && !this.race) {
       const T = this.teams[p.owner];
       T.crystals += SPRING.income * dt * T.incomeMult;
       T.fromSprings = (T.fromSprings || 0) + SPRING.income * dt * T.incomeMult;
@@ -194,7 +196,7 @@ class Game {
       this.sfx('spring', p.x, p.y);
     }
     if (P >= 0 && !p.quiet) {
-      if (now === P) this.msg(TR('Fargekilden er din! Den gir deg krystaller.'), 'good');
+      if (now === P) this.msg(TR(this.race ? 'Fargekilden er din! Den fyller tanken.' : 'Fargekilden er din! Den gir deg krystaller.'), 'good');
       else if (was === P) this.msg(TR('Du mistet en fargekilde!'), 'alert');
     }
     if (this.cfg.onSpring) this.cfg.onSpring(this, p, now, was);
@@ -640,6 +642,7 @@ class Game {
     this.updateProjectiles(dt);
     this.separate(dt);
     this.updateEffects(dt);
+    if (this.race) this.updateRace(dt);
     if (this.cfg.script) this.cfg.script(this, dt);
     // Remove the dead.
     if (this.units.some((u) => u.dead)) this.units = this.units.filter((u) => !u.dead);
@@ -1337,6 +1340,7 @@ class Game {
         if (t.id !== this.player) this.msg(TR('{n} er malt over!', { n: t.name }), t.allies.includes(this.player) ? 'alert' : 'good');
       }
     }
+    if (this.race && this.teams.some((t) => t.alive && this.isEnemy(this.player < 0 ? 0 : this.player, t.id))) { this.checkRace(); if (this.over) return; }
     if (this.player < 0) {
       // Spectator (demo) game: ends when one side remains.
       const alive = this.teams.filter((t) => t.alive && !t.noDefeat);

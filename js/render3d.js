@@ -422,6 +422,28 @@ class Renderer3D {
     });
   }
 
+  /**
+   * The spring that bubbles over (js/race.js): a clock of beads round it (they light up one by one before it starts, and
+   * go out one by one while it lasts), and then a golden fountain, with drops that fall in the owner's colour.
+   */
+  hotSpring(h, now) {
+    const g = this.game, p = h.p, H = g.map.heightAt(p.x, p.y), N = 24, k = h.on ? (h.to - g.time) / RACE.last : 1 - (h.from - g.time) / RACE.warn, col = p.owner >= 0 ? g.teams[p.owner].color.main : '#ffcf0a';
+    this.sprite('hotbeads', () => { const grp = new THREE.Group(); for (let i = 0; i < N; i++) { const b = new THREE.Mesh(GEO.sphere, new THREE.MeshStandardMaterial({ color: '#ffcf0a', emissive: '#ffb000', emissiveIntensity: 0.55, roughness: 0.25 })); grp.add(b); } return { obj: grp }; }, (v) => {
+      v.obj.children.forEach((b, i) => { const a = (i / N) * TAU - Math.PI / 2, on = i < k * N, x = p.x + Math.cos(a) * (p.r + 16), z = p.y + Math.sin(a) * (p.r + 16);
+        b.position.set(x, g.map.heightAt(x, z) + (on ? 9 + Math.sin(now * 5 + i * 0.8) * 2.5 : 4), z); b.scale.setScalar(on ? 7 : 3.4); b.material.color.set(on ? '#ffcf0a' : '#8d86a8'); b.material.emissiveIntensity = on ? 0.55 : 0; });
+    });
+    this.groundRing('hotring', p.x, p.y, p.r + 16, '#ffcf0a', h.on ? 0.95 : 0.6);
+    if (h.on) {
+      const rise = Math.min(1, (g.time - h.from) * 2.2) * Math.min(1, (h.to - g.time) * 1.5);
+      this.sprite('hotbeam', () => ({ obj: new THREE.Mesh(tubeGeo, beamMat('#ffe14d', 0.7)) }), (v) => { v.obj.position.set(p.x, 9 + H, p.y); v.obj.scale.set(26 + Math.sin(now * 9) * 3, 190 * rise + 1, 26 + Math.sin(now * 9) * 3); v.obj.material.uniforms.a.value = 0.75; });
+      this.sprite('hottop', () => { const grp = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: '#ffd93b', emissive: '#ffb000', emissiveIntensity: 0.35, roughness: 0.08 }); for (let i = 0; i < 9; i++) grp.add(new THREE.Mesh(GEO.sphere, m)); return { obj: grp, m }; }, (v) => {
+        v.m.color.set(col); v.m.emissive.set(col);
+        v.obj.children.forEach((b, i) => { const f = (now * 0.55 + i / 9) % 1, a = i * 2.4 + now * 0.4; b.position.set(p.x + Math.cos(a) * f * 34, H + 14 + (150 * f * (1.75 - f) + Math.sin(now * 6 + i) * 3) * rise, p.y + Math.sin(a) * f * 34); b.scale.setScalar((13 - 8 * f) * rise + 0.01); });
+      });
+      if (g.effects.length < 460 && !g.over) for (let i = 0; i < 3; i++) { const a = Math.random() * TAU, s = 60 + Math.random() * 110; g.effects.push({ type: 'particle', x: p.x, y: p.y, z: 120 * rise, vx: Math.cos(a) * s, vy: Math.sin(a) * s, vz: 120 + Math.random() * 120, color: i ? col : '#fff3b0', size: 2.6 + Math.random() * 2.4, t: 0, life: 1.1 }); }
+    } else if (g.effects.length < 460 && Math.random() < 0.25 + k * 0.6) g.effects.push({ type: 'particle', x: p.x + (Math.random() - 0.5) * 24, y: p.y + (Math.random() - 0.5) * 24, z: 14, vx: (Math.random() - 0.5) * 70, vy: (Math.random() - 0.5) * 70, vz: 120 + 130 * k * Math.random(), color: '#ffcf0a', size: 2.2 + Math.random() * 2, t: 0, life: 0.8 });
+  }
+
   syncExtras(st, now) {
     const g = this.game;
     for (const p of g.springs) {
@@ -436,6 +458,7 @@ class Renderer3D {
       if (col) this.sprite('beam' + p.id, () => ({ obj: new THREE.Mesh(tubeGeo, beamMat(col.main, 0.5)) }), (v) => { v.obj.position.set(p.x, 9 + g.map.heightAt(p.x, p.y), p.y); v.obj.scale.set(17, 105, 17); v.obj.material.uniforms.c.value.set(col.main); v.obj.material.uniforms.a.value = 0.42 + Math.sin(now * 2 + p.id) * 0.1; });
       if (Math.random() < (col ? 0.3 : 0.08) && g.effects.length < 500 && !g.over) g.effects.push({ type: 'particle', x: p.x + (Math.random() - 0.5) * 14, y: p.y + (Math.random() - 0.5) * 14, z: 18, vx: (Math.random() - 0.5) * 50, vy: (Math.random() - 0.5) * 50, vz: 110 + Math.random() * 60, color: col ? col.main : '#ffffff', size: 2 + Math.random() * 1.6, t: 0, life: 0.75 });
     }
+    if (g.race && g.race.hot) this.hotSpring(g.race.hot, now);
     // Rain clouds: a bank of cloud high up, its shade with a clear edge on the ground, and the rain between them.
     let n = 0;
     const M = this.tmpM, Q = this.tmpQ.identity(), S = this.tmpS.set(1, 1, 1), P = this.tmpP;

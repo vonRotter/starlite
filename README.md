@@ -124,6 +124,19 @@ Opened from Couch Party Island, the missions you win are also told to the island
 
 Free play has five maps (Blomsterenga, Summeskogen, Krystallgrotta, Skyøya, and Solstranda), five difficulty levels from *Fredelig* (the computer never attacks) to *Vanskelig*, team colours, and an optional AI helper on your side.
 
+### Two ways to win in free play
+
+- **Fargeslag** (colour battle): paint over every building of the opponent.
+- **Kildekamp** (spring race, `js/race.js`): every colour spring you hold runs into your tank, and the first full tank wins.
+  - Now and then a spring **bubbles over** and gives four times as much for 32 seconds. It is told 18 seconds before, with a clock of beads round the spring, on the small map, and between the tanks at the top (a button that shows the place).
+  - Afterwards the spring has **rinsed itself**: the paint round it is gone and it is nobody's. The next one to bubble is in the middle, or nearest to whoever is behind.
+  - Then the neighbours **help the smaller army**, yours or the computer's, until it is nearly as large as the other. What has been won so far counts, but every round is a real fight.
+  - Both sides start with two workshops and armies worth the same, and the springs give no crystals here, so that whoever leads does not get the bigger army as well.
+
+Measured with the game's own computer players (not people), every people against every other on all five maps, *middels* on both sides, 120 races: 6 minutes on average, the lead changes 1.1 times, both armies are at 48 % of the bubblings, and the peoples win 55, 57, 47, and 42 % (Stjernevennene, Summerne, Krystallvokterne, Gråskodda). *Vanskelig* beat *middels*, and *middels* beat *lett*, in all of 60 races each. In the first version, where the springs still gave crystals and nobody got help, the first fight decided it: the lead changed 0.3 times, and the race ended some 80 points apart.
+
+In a colour battle the peoples win 56, 46, 47, and 51 % on average over the five maps (the same players, 360 games for each people).
+
 ### The maps of free play
 
 Each region has its own land, and is fought over in its own way:
@@ -157,6 +170,7 @@ js/map.js         map generation and A* path finding
 js/layouts.js     the land of each map: hills, chasms, woods, lagoons, landmarks, and paths
 js/paint.js       the paint layer and coverage tracking
 js/game.js        simulation: units, combat, gathering, objectives
+js/race.js        the spring race: tanks, bubbling springs, help for the smaller army, and how the computer plays it
 js/tricks.js      tricks: what they do, where they land, how the computer uses and dodges them, their pictures
 js/ai.js          computer opponent
 js/models3d.js    glossy 3D models (three.js)

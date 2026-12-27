@@ -66,8 +66,8 @@ const UNITS = {
   },
   malersoldat: {
     faction: 'stjerne', name: 'Malersoldat',
-    desc: 'Skyter malingsklatter. Kan treffe flyvere.', cost: 50, time: 9.7,
-    hp: 59, speed: 68, radius: 11, sight: 240,
+    desc: 'Skyter malingsklatter. Kan treffe flyvere.', cost: 50, time: 9.8,
+    hp: 58, speed: 68, radius: 11, sight: 240,
     dmg: 7, cd: 0.66, range: 120, hitsAir: true, attack: 'blob', projSpeed: 380,
   },
   rullebil: {
@@ -97,13 +97,13 @@ const UNITS = {
   sprettbille: {
     faction: 'summ', name: 'Sprettbille',
     desc: 'Billig og superrask. Kjemper på nært hold.', cost: 30, time: 5,
-    hp: 39, speed: 100, radius: 9, sight: 220,
+    hp: 40, speed: 100, radius: 9, sight: 220,
     dmg: 5, cd: 0.5, range: 8, hitsAir: false, attack: 'melee',
   },
   spyttsnegl: {
     faction: 'summ', name: 'Spyttsnegl',
     desc: 'Slimsporet maler over fiendens farge. Kan treffe flyvere.', cost: 90, time: 11,
-    hp: 76, speed: 58, radius: 13, sight: 250,
+    hp: 78, speed: 58, radius: 13, sight: 250,
     dmg: 9, cd: 0.8, range: 140, hitsAir: true, attack: 'blob', projSpeed: 330, painter: 11,
   },
   vingesumm: {

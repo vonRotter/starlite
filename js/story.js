@@ -693,7 +693,7 @@ function runMachine(g) {
 // ---------- free play ----------
 const MAP_CHOICES = ['eng', 'skog', 'grotte', 'sky', 'strand'];
 
-// o = { faction, color, enemy, enemyColor, helper (faction|null), helperColor, difficulty, theme, seed, speed }
+// o = { faction, color, enemy, enemyColor, helper (faction|null), helperColor, difficulty, theme, seed, speed, mode ('paint' | 'race') }
 function skirmishConfig(o) {
   const three = !!o.helper;
   const w = three ? 68 : 64, h = three ? 50 : 48;
@@ -710,7 +710,9 @@ function skirmishConfig(o) {
     },
     teams,
     aiOpts: three ? { 2: { targetTeam: 1 } } : {},
-    objectives: [{ type: 'destroyAll', text: TR('Mal over alle fiendens bygninger') }],
+    race: o.mode === 'race',
+    objectives: o.mode === 'race' ? [{ type: 'destroyAll', text: TR('Fyll tanken din først'), hint: TR('Kildene du har malt rundt, fyller tanken. En kilde som bobler over, gir fire ganger så mye.') }]
+      : [{ type: 'destroyAll', text: TR('Mal over alle fiendens bygninger') }],
     speed: o.speed,
   };
 }

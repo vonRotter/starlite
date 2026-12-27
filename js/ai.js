@@ -31,6 +31,8 @@ class AI {
       vanskelig: [[b[0], 1], [b[0], 2], [b[2], 1], [b[1], 1], [b[4], 1], [b[2], 2], [b[1], 2], [b[2], 3]],
     };
     this.plan = this.opts.plan || plans[diffKey] || plans.lett;
+    // in the spring race the painters decide: their building comes before the towers
+    if (game.cfg.race && !this.opts.plan) this.plan = this.plan.filter(([t]) => t !== b[2]).concat(this.plan.filter(([t]) => t === b[2]).slice(0, 1));
     // When to take a new base, and how many bases at most.
     const expand = { lett: [420, 2], middels: [280, 2], vanskelig: [200, 3] }[diffKey] || [Infinity, 1];
     this.expandAt = this.opts.expandAt != null ? this.opts.expandAt : expand[0];
@@ -84,6 +86,9 @@ class AI {
         else reserve = cost;
         break;
       }
+      // Crystals piling up while every workshop is busy: one more workshop, for the people whose units take long to make.
+      const shops = blds.filter((b) => b.type === f.builds[0]);
+      if (g.race && this.paint >= 1 && !reserve && shops.length && shops.length < 2 + this.paint && shops.every((b) => b.built >= 1 && b.queue.length) && T.crystals >= BUILDINGS[f.builds[0]].cost + 20) bases.some((b) => this.placeBuilding(f.builds[0], b));
     }
 
     // 2b. Expand to a new crystal field when it is time (or the home field runs dry).
@@ -135,6 +140,8 @@ class AI {
       if (idle.length) g.cmdMove(idle, threat.x, threat.y, true);
       return;
     }
+
+    if (g.race) { this.thinkRace(army, blds); return; }
 
     // 5. Colour springs
     this.thinkSprings(army, blds);
