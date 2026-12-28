@@ -92,6 +92,8 @@ html, body {
 }
 .splat-bg { position: absolute; z-index: 0; left: 50%; top: 42%; width: 118%; transform: translate(-50%, -50%) rotate(-6deg); opacity: 0.95; pointer-events: none; }
 .menu-buttons { display: flex; flex-direction: column; gap: 18px; margin-top: 30px; align-items: stretch; min-width: 280px; }
+.menu-buttons .pair { display: flex; gap: 14px; margin: 0 -110px; }
+.menu-buttons .pair .btn { flex: 1; white-space: nowrap; font-size: 23px; }
 .menu-footer { margin-top: 28px; display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
 .credits { color: rgba(255,255,255,0.7); font-size: 14px; margin-top: 18px; text-align: center; }
 

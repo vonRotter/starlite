@@ -148,8 +148,7 @@ const App = {
       <div class="menu-buttons">
         <button class="btn big pink" id="m-story">${TR('Historie')}</button>
         <button class="btn big" id="m-free">${TR('Fri lek')}</button>
-        <button class="btn big blue" id="m-howto">${TR('Slik spiller du')}</button>
-        ${couch?.back ? `<button class="btn white" id="m-island">🏝️ ${TR('Tilbake til øya')}</button>` : ''}
+        ${couch?.back ? `<div class="pair"><button class="btn blue" id="m-howto">${TR('Slik spiller du')}</button><button class="btn white" id="m-island">🏝️ ${TR('Tilbake til øya')}</button></div>` : `<button class="btn big blue" id="m-howto">${TR('Slik spiller du')}</button>`}
       </div>
       <div class="menu-footer">
         <button class="btn small white" id="m-sfx"></button>
