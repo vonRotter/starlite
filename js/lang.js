@@ -67,7 +67,7 @@ const EN = {
   'Videre': 'Continue',
   'Tilbake': 'Back',
   'Til menyen': 'To the menu',
-  'Tilbake til øya': 'Back to the island',
+  'Tilbake til Couch': 'Back to Couch',
   'Historien om Glimra': 'The story of Glimra',
   'Se starten av historien': 'See the start of the story',
   'Klar dette først: {m}': 'Finish this first: {m}',

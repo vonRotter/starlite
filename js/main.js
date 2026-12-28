@@ -148,7 +148,7 @@ const App = {
       <div class="menu-buttons">
         <button class="btn big pink" id="m-story">${TR('Historie')}</button>
         <button class="btn big" id="m-free">${TR('Fri lek')}</button>
-        ${couch?.back ? `<div class="pair"><button class="btn blue" id="m-howto">${TR('Slik spiller du')}</button><button class="btn white" id="m-island">🏝️ ${TR('Tilbake til øya')}</button></div>` : `<button class="btn big blue" id="m-howto">${TR('Slik spiller du')}</button>`}
+        ${couch?.back ? `<div class="pair"><button class="btn blue" id="m-howto">${TR('Slik spiller du')}</button><button class="btn white" id="m-island">${TR('Tilbake til Couch')}</button></div>` : `<button class="btn big blue" id="m-howto">${TR('Slik spiller du')}</button>`}
       </div>
       <div class="menu-footer">
         <button class="btn small white" id="m-sfx"></button>
@@ -355,7 +355,7 @@ const App = {
         <button class="btn white" id="p-controls">${TR('Styring: {v}', { v: this.controlsName() })}</button>
         <button class="btn white" id="p-restart">${TR('Start på nytt')}</button>
         <button class="btn pink" id="p-quit">${TR('Til menyen')}</button>
-        ${couch?.back ? `<button class="btn white" id="p-island">🏝️ ${TR('Tilbake til øya')}</button>` : ''}</div>`, true);
+        ${couch?.back ? `<button class="btn white" id="p-island">${TR('Tilbake til Couch')}</button>` : ''}</div>`, true);
       if (couch?.back) this.on('p-island', () => { location.href = couch.back; });
       this.on('p-resume', () => this.togglePause());
       this.on('p-speed', () => {

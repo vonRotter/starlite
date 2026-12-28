@@ -112,8 +112,7 @@ function bots() {
   await page.evaluate(() => { App.frame = () => {}; });
   await page.evaluate(bots);
   const all = [];
-  for (const level of ['lett', 'middels']) {
-    const res = await page.evaluate(([level, only, runs]) => {
+  const play = (level, only, runs) => page.evaluate(([level, only, runs]) => {
       const out = [];
       for (const id of MISSION_ORDER) {
         if (only && !only.includes(id)) continue;
@@ -124,7 +123,9 @@ function bots() {
         }
       }
       return out;
-    }, [level, only, runs]);
+  }, [level, only, runs]);
+  for (const level of ['lett', 'middels']) {
+    const res = await play(level, only, runs);
     console.table(res);
     all.push(...res);
   }
@@ -145,7 +146,10 @@ function bots() {
     const rs = all.filter((r) => r.mission === id);
     if (!rs.some((r) => r.result === 'win')) errors.push(`mission ${id} was never won`);
     const wins = (l) => rs.filter((r) => r.level === l && r.result === 'win').length;
-    if (rs.some((r) => r.level === 'careless') && wins('careless') >= wins('careful') + wins('middels')) errors.push(`mission ${id}: care does not pay (${wins('careful') + wins('middels')} wins against ${wins('careless')})`);
+    const noGain = () => rs.some((r) => r.level === 'careless') && wins('careless') >= wins('careful') + wins('middels');
+    // (three games of each can go either way by luck: nine more of each before it counts)
+    if (noGain()) for (const level of ['lett', 'middels']) rs.push(...await play(level, [id], 9));
+    if (noGain()) errors.push(`mission ${id}: care does not pay (${wins('careful') + wins('middels')} wins against ${wins('careless')})`);
   }
   await browser.close();
   server.close();

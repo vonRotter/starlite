@@ -1,11 +1,11 @@
 // Link with Couch Party Island (vonrotter.github.io/couch). When this game is opened from the
 // island's solo mode as ?profile=<id>&name=<name>&return=<url>&lang=en|no, saves are kept per
-// profile and the main menu and the pause menu lead back to the island. Opened any other way, nothing changes.
+// profile and the main menu and the pause menu lead back to Couch. Opened any other way, nothing changes.
 // Plain script (Starlite has no build step); util.js uses couchProfileKey().
 
 var SESSION_KEY = 'couch.session';
 
-/** Only send players back to the island's own site (or a local dev server). */
+/** Only send players back to Couch's own site (or a local dev server). */
 function couchSafeBack(url) {
   if (!url) return '';
   try {
