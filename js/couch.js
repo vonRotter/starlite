@@ -1,6 +1,6 @@
 // Link with Couch Party Island (vonrotter.github.io/couch). When this game is opened from the
 // island's solo mode as ?profile=<id>&name=<name>&return=<url>&lang=en|no, saves are kept per
-// profile and a button leads back to the island. Opened any other way, nothing changes.
+// profile and the main menu and the pause menu lead back to the island. Opened any other way, nothing changes.
 // Plain script (Starlite has no build step); util.js uses couchProfileKey().
 
 var SESSION_KEY = 'couch.session';
@@ -43,22 +43,3 @@ var couch = couchReadSession();
 function couchProfileKey(key) {
   return couch ? `p.${couch.profile}.${key}` : key;
 }
-
-/** A small button back to the island, when opened from it. */
-function couchMountBackButton() {
-  if (!couch?.back) return;
-  const a = document.createElement('a');
-  a.href = couch.back;
-  a.textContent = `${typeof TR === 'function' ? TR('◀ Til øya') : '◀ Til øya'}${couch.name ? ` (${couch.name})` : ''}`;
-  a.setAttribute('style', [
-    'position:fixed', 'left:10px', 'bottom:10px', 'z-index:2147483000', 'padding:6px 12px', 'border-radius:999px',
-    'background:rgba(255,255,255,0.88)', 'color:#2b2340', 'font:600 14px/1.2 Fredoka, system-ui, sans-serif',
-    'text-decoration:none', 'box-shadow:0 2px 6px rgba(0,0,0,0.25)', 'opacity:0.75',
-  ].join(';'));
-  a.addEventListener('mouseenter', () => { a.style.opacity = '1'; });
-  a.addEventListener('mouseleave', () => { a.style.opacity = '0.75'; });
-  document.body.appendChild(a);
-}
-
-if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', couchMountBackButton);
-else couchMountBackButton();

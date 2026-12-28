@@ -47,6 +47,18 @@ const KEY = 'p.kid.island.from.starlite';
     check(Object.keys((await heard())?.done ?? {}).sort().join() === 'm1,m2,m4', `an unreadable list is written anew: ${junk}`);
   }
 
+  // the way back: a choice in the main menu and in the pause menu, only when opened from the island
+  const back = `${server.url}index.html?island=1`;
+  await open(`?profile=kid&lang=en&return=${encodeURIComponent(back)}`);
+  check(await page.locator('#m-island').isVisible() && (await page.locator('body > a').count()) === 0, 'opened from the island: the main menu leads back, and there is no small link in the corner');
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+  await page.evaluate(() => { App.startMission(0); App.dialogEnd(); App.togglePause(); });
+  check(await page.locator('#p-island').isVisible(), 'the pause menu does too');
+  await page.click('#p-island'); await page.waitForURL(back, { timeout: 20000 }).catch(() => {});
+  check(page.url() === back, 'and it goes there', page.url());
+  await page.evaluate(() => sessionStorage.clear()); await open();
+  check(!(await page.locator('#m-island').count()), 'played on its own, no way back is offered');
+
   await browser.close();
   server.close();
   process.exit(failed ? 1 : 0);

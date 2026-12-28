@@ -149,6 +149,7 @@ const App = {
         <button class="btn big pink" id="m-story">${TR('Historie')}</button>
         <button class="btn big" id="m-free">${TR('Fri lek')}</button>
         <button class="btn big blue" id="m-howto">${TR('Slik spiller du')}</button>
+        ${couch?.back ? `<button class="btn white" id="m-island">🏝️ ${TR('Tilbake til øya')}</button>` : ''}
       </div>
       <div class="menu-footer">
         <button class="btn small white" id="m-sfx"></button>
@@ -168,6 +169,7 @@ const App = {
     this.on('m-story', () => this.showCampaign());
     this.on('m-free', () => this.showSkirmish());
     this.on('m-howto', () => this.showHowto());
+    if (couch?.back) this.on('m-island', () => { location.href = couch.back; });
     this.on('m-sfx', () => { Sound.set('sfx', !Sound.state.sfx); upd(); });
     this.on('m-music', () => { Sound.set('music', !Sound.state.music); if (Sound.state.music) Sound.startMusic(); upd(); });
     this.on('m-speak', () => { Sound.set('speak', !Sound.state.speak); upd(); if (Sound.state.speak) Sound.speak(TR('Jeg leser høyt for deg.')); });
@@ -353,7 +355,9 @@ const App = {
         <button class="btn white" id="p-music">${TR('Musikk: {v}', { v: onOff(Sound.state.music) })}</button>
         <button class="btn white" id="p-controls">${TR('Styring: {v}', { v: this.controlsName() })}</button>
         <button class="btn white" id="p-restart">${TR('Start på nytt')}</button>
-        <button class="btn pink" id="p-quit">${TR('Til menyen')}</button></div>`, true);
+        <button class="btn pink" id="p-quit">${TR('Til menyen')}</button>
+        ${couch?.back ? `<button class="btn white" id="p-island">🏝️ ${TR('Tilbake til øya')}</button>` : ''}</div>`, true);
+      if (couch?.back) this.on('p-island', () => { location.href = couch.back; });
       this.on('p-resume', () => this.togglePause());
       this.on('p-speed', () => {
         this.speedIdx = (this.speedIdx + 1) % SPEEDS.length;
