@@ -41,7 +41,6 @@ class Input {
     this.lastGroup = { n: -1, t: 0 };
     this.groups = {};
     this.hover = null;
-    this.onPause = null;
     this.bind();
   }
 
@@ -474,11 +473,10 @@ class Input {
     if (CAMERA_KEYS[code] || code === 'Space' || code === 'F1' || code === 'F2' || code === 'Tab') e.preventDefault();
     if (e.repeat && !CAMERA_KEYS[code]) return;
     const g = this.game;
-    if (code === 'Escape') { if (this.mode) this.setMode(null); else this.select([]); return; }
     if (code === 'Space') { this.jumpHome(); return; }
     if (code === 'F1') { this.selectIdleWorker(); return; }
     if (code === 'F2') { this.selectArmy(); return; }
-    if (code === 'KeyP') { if (this.onPause) this.onPause(); return; }
+    if (code === 'Escape' || code === 'KeyP') return; // (the menu: main.js)
     if (CAMERA_KEYS[code]) return;
     const digit = /^Digit([1-9])$/.exec(code);
     if (this.sc) {

@@ -44,7 +44,7 @@ There are two control styles. Switch between them with **Styring** in the main m
 
 **Simple controls** (for young children): left click on the ground moves and fights on the way, right click is a plain move, **Løp hit** walks without fighting, and `1`–`9` press the command buttons.
 
-**In both modes:** `W` `A` `S` `D`, the arrow keys, or the screen edges move the camera, and the mouse wheel zooms. `Space` jumps to your bases (press again to cycle through them), `F1` finds an idle worker, `F2` selects the whole army, `P` pauses, and `Esc` cancels. On tablets, drag with one finger to move the map and tap the minimap to jump.
+**In both modes:** `W` `A` `S` `D`, the arrow keys, or the screen edges move the camera, and the mouse wheel zooms. `Space` jumps to your bases (press again to cycle through them), `F1` finds an idle worker, `F2` selects the whole army, and `Esc` (or `P`) opens the menu, after first letting go of anything being placed or aimed. On tablets, drag with one finger to move the map and tap the minimap to jump.
 
 **Building and expanding:**
 

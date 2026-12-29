@@ -143,7 +143,6 @@ const { serve, launch } = require('./serve');
   // select a worker by box and right-click a crystal
   await page.evaluate(() => { for (let k = 0; k < 30 * 5; k++) App.game.update(1 / 30); });
   await page.keyboard.press('a');
-  await page.keyboard.press('Escape');
   await page.keyboard.press('p');
   await page.waitForTimeout(200);
   if (shots) await page.screenshot({ path: shots + '/pause.png' });

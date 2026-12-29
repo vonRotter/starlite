@@ -33,7 +33,6 @@ const App = {
     this.help = !!safeStorageGet('starlite.help', false); // the player's own choice; off unless they turn it on
     this.progress = safeStorageGet('starlite.progress', { unlocked: 1, done: [] });
     tellIsland(this.progress.done); // missions won before the island listened
-    this.input.onPause = () => this.togglePause();
 
     window.addEventListener('resize', () => this.resize());
     document.getElementById('btn-pause').addEventListener('click', () => this.togglePause());
@@ -53,11 +52,9 @@ const App = {
     window.addEventListener('pointerdown', unlock);
     window.addEventListener('keydown', unlock);
     window.addEventListener('keydown', (e) => {
-      if (this.dialogState && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); this.dialogNext(); }
-      else if ((e.key === 'Escape' || e.code === 'KeyP') && this.mode === 'game' && this.paused && !this.dialogState && !this.game.over) {
-        e.preventDefault();
-        this.togglePause();
-      }
+      if (e.repeat) return;
+      if (e.key === 'Escape' || e.code === 'KeyP') this.menuKey(e);
+      else if (this.dialogState && !this.menuOpen && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); this.dialogNext(); }
     });
     if (window.speechSynthesis) speechSynthesis.onvoiceschanged = () => {};
 
@@ -224,7 +221,7 @@ const App = {
       ${tip('10. Vinn', 'Mal over alle bygningene til fienden. Da blir de glade og fargerike igjen!', Art.icon('building', 'skyslottet', 'grey', 64))}
       </div>
       <div class="keys">${LANG === 'en' ? TR('HOWTO_KEYS') : `<b>Alltid:</b> <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> eller piltaster flytter kartet · musehjulet zoomer ·
-      <kbd>Mellomrom</kbd> til basene dine · <kbd>F1</kbd> ledig bygger · <kbd>F2</kbd> alle soldater · <kbd>Esc</kbd> avbryt · <kbd>P</kbd> pause.<br>
+      <kbd>Mellomrom</kbd> til basene dine · <kbd>F1</kbd> ledig bygger · <kbd>F2</kbd> alle soldater · <kbd>Esc</kbd> meny (avbryter først).<br>
       <b>StarCraft-styring:</b> venstreklikk velger · høyreklikk går, angriper og samler · <kbd>Q</kbd> angrip-gå · <kbd>X</kbd> stopp ·
       <kbd>H</kbd> hold posisjon · <kbd>M</kbd> mal her · <kbd>Shift</kbd> legger ordre i kø · <kbd>Ctrl</kbd>+<kbd>1</kbd>–<kbd>9</kbd> lagrer gruppe, <kbd>1</kbd>–<kbd>9</kbd> velger den ·
       bokstaven på hver knapp er snarveien.<br>
@@ -326,7 +323,7 @@ const App = {
     };
     this.game = g;
     this.acc = 0;
-    this.paused = false;
+    this.paused = this.menuOpen = false;
     document.getElementById('hud').classList.remove('hidden');
     this.renderer.setGame(g);
     this.resize();
@@ -342,10 +339,30 @@ const App = {
     document.getElementById('btn-sound').classList.toggle('off', !Sound.state.sfx);
   },
 
+  /** Esc and P: the menu, there and back. Esc first lets go of what is being placed or aimed, and goes back in the main menu. */
+  menuKey(e) {
+    const esc = e.key === 'Escape', open = (id) => !document.getElementById(id).classList.contains('hidden');
+    if (this.mode === 'game' && this.game && !this.game.over) {
+      e.preventDefault();
+      if (esc && this.input.mode) this.input.setMode(null);
+      else this.togglePause();
+    } else if (esc && this.dialogState) this.dialogEnd();
+    else if (esc && ['screen-campaign', 'screen-skirmish', 'screen-howto'].some(open)) this.showMenu();
+  },
+
+  /** The menu in a game; also over the story's talk before a mission, which then waits. */
   togglePause() {
-    if (this.mode !== 'game' || !this.game || this.game.over || this.dialogState) return;
-    this.paused = !this.paused;
-    if (!this.paused) { this.hideScreens(); this.input.attach(this.game, this.cam, this.hud); return; }
+    if (this.mode !== 'game' || !this.game || this.game.over) return;
+    const talk = this.dialogState, box = document.getElementById('screen-dialog');
+    this.menuOpen = !this.menuOpen;
+    this.paused = this.menuOpen || !!talk;
+    if (!this.menuOpen) {
+      this.hideScreens();
+      if (talk) box.classList.remove('hidden'); else this.input.attach(this.game, this.cam, this.hud);
+      return;
+    }
+    Sound.stopSpeaking();
+    box.classList.add('hidden');
     this.input.detach();
     const render = () => {
       this.show('screen-pause', `<h2>Pause</h2><div class="menu-buttons">
@@ -373,11 +390,14 @@ const App = {
   },
 
   restart() {
+    this.dialogState = null;
     if (this.meta.type === 'campaign') this.startMission(this.meta.index);
     else this.startSkirmish(this.meta.settings);
   },
 
   quitToMenu() {
+    this.dialogState = null;
+    this.menuOpen = false;
     Sound.stopSpeaking();
     document.getElementById('hud').classList.add('hidden');
     this.input.detach();
@@ -528,8 +548,8 @@ const App = {
     this.dialogShow();
     const cv = document.getElementById('portrait');
     const ctx = cv.getContext('2d');
-    const anim = (t) => {
-      if (!this.dialogState) return;
+    const st = this.dialogState, anim = (t) => {
+      if (this.dialogState !== st) return;
       const line = this.dialogState.lines[this.dialogState.i];
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.fillStyle = '#e9f3ff'; ctx.fillRect(0, 0, cv.width, cv.height);

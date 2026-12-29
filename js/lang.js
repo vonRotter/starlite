@@ -99,7 +99,7 @@ const EN = {
   '10. Vinn': '10. Win',
   'Mal over alle bygningene til fienden. Da blir de glade og fargerike igjen!': 'Paint over all of the enemy\'s buildings. Then they become happy and colourful again!',
   'HOWTO_KEYS': '<b>Always:</b> <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or the arrow keys move the map · the mouse wheel zooms · ' +
-    '<kbd>Space</kbd> to your bases · <kbd>F1</kbd> idle builder · <kbd>F2</kbd> all soldiers · <kbd>Esc</kbd> cancel · <kbd>P</kbd> pause.<br>' +
+    '<kbd>Space</kbd> to your bases · <kbd>F1</kbd> idle builder · <kbd>F2</kbd> all soldiers · <kbd>Esc</kbd> menu (cancels first).<br>' +
     '<b>StarCraft controls:</b> left-click picks · right-click goes, attacks, and gathers · <kbd>Q</kbd> attack-move · <kbd>X</kbd> stop · ' +
     '<kbd>H</kbd> hold position · <kbd>M</kbd> paint here · <kbd>Shift</kbd> queues orders · <kbd>Ctrl</kbd>+<kbd>1</kbd>–<kbd>9</kbd> saves a group, <kbd>1</kbd>–<kbd>9</kbd> picks it · ' +
     'the letter on each button is its shortcut.<br>' +
