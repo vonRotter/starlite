@@ -357,3 +357,27 @@ kbd { background: #fff; border: 2px solid var(--ink); border-bottom-width: 4px; 
 @media (max-width: 820px), (max-height: 560px) { #race { top: 54px; left: auto; right: 8px; transform: none; } #race .spout { width: 52px; height: 52px; } }
 #hud.racing #objectives { top: 132px; max-width: 300px; }
 #toasts { z-index: 2; }
+
+/* ---------- on a controller (js/pad.js) ---------- */
+.padon { outline: 5px solid #ffcf0a !important; outline-offset: 2px; box-shadow: 0 0 0 9px var(--ink) !important; position: relative; z-index: 3; }
+body.pad .cmd .key { display: none; }
+#padcursor {
+  position: absolute; left: -23px; top: -23px; width: 46px; height: 46px; z-index: 5; pointer-events: none; border-radius: 50%;
+  border: 5px solid #fff; box-shadow: 0 0 0 3px var(--ink), inset 0 0 0 3px var(--ink);
+}
+#padcursor::after { content: ''; position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px var(--ink); }
+#padcursor.sweep { left: -62px; top: -62px; width: 124px; height: 124px; border-color: #b8ff5a; background: rgba(184, 255, 90, 0.18); }
+#padhints {
+  position: absolute; left: 50%; bottom: 180px; transform: translateX(-50%); z-index: 6; display: flex; gap: 14px; padding: 5px 16px;
+  background: rgba(29, 22, 54, 0.82); color: #fff; border-radius: 999px; font-size: 15px; font-weight: 600; white-space: nowrap; pointer-events: none;
+}
+#padhints.menu { left: 14px; bottom: 12px; transform: none; z-index: 40; }
+#padhints kbd {
+  display: inline-block; min-width: 22px; height: 22px; line-height: 22px; padding: 0 5px; box-sizing: border-box; border: 0; border-radius: 11px; text-align: center;
+  background: #fff; color: #2a2440; font: inherit; font-size: 13px; font-weight: 700; box-shadow: none;
+}
+#padhints kbd.a { background: #8fe070; } #padhints kbd.b { background: #ff8f8f; } #padhints kbd.x { background: #86c5ff; } #padhints kbd.y { background: #ffdf5e; }
+#padcursor.hidden, #padhints.hidden { display: none; }
+body.pad #toasts { bottom: 222px; }
+body.pad #say { bottom: 222px; }
+@media (max-height: 560px), (max-width: 760px) { #padhints { bottom: 142px; } body.pad #toasts, body.pad #say { bottom: 178px; } }

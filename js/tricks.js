@@ -246,7 +246,7 @@ function trickTips(g) {
   const seen = safeStorageGet('starlite.tricks', {}), P = g.player;
   if (P < 0) return;
   const who = g.teams[P].f.leader, once = (k, text) => { if (seen[k] || g.time - (g.trickSaid || -99) < 6) return; seen[k] = 1; g.trickSaid = g.time; safeStorageSet('starlite.tricks', seen); g.say(who, text); };
-  g.onTrickReady = (u, T) => once(T.id, TR('{u} har et triks klart: {t}! Velg den, trykk {k} og pek.', { u: u.def.name, t: TR(T.name), k: typeof App !== 'undefined' && App.input && !App.input.sc ? TR('knappen') : T.key }) + ' ' + TR(T.desc));
+  g.onTrickReady = (u, T) => once(T.id, TR('{u} har et triks klart: {t}! Velg den, trykk {k} og pek.', { u: u.def.name, t: TR(T.name), k: typeof App !== 'undefined' && App.input && (!App.input.sc || Pad.on) ? TR('knappen') : T.key }) + ' ' + TR(T.desc));
   g.onTrickSeen = () => once('ring', TR('Se opp! Den røde ringen viser hvor det lander. Gå ut av den!'));
 }
 

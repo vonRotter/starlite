@@ -104,6 +104,8 @@ const EN = {
     '<kbd>H</kbd> hold position · <kbd>M</kbd> paint here · <kbd>Shift</kbd> queues orders · <kbd>Ctrl</kbd>+<kbd>1</kbd>–<kbd>9</kbd> saves a group, <kbd>1</kbd>–<kbd>9</kbd> picks it · ' +
     'the letter on each button is its shortcut.<br>' +
     '<b>Simple controls:</b> click the ground to go and fight · right-click goes without fighting · <kbd>1</kbd>–<kbd>9</kbd> press the buttons.<br>' +
+    '<b>Controller:</b> the left stick moves the ring · <kbd>A</kbd> picks, and held down it takes along everybody it passes · <kbd>X</kbd> sends them there, and they fight on the way · <kbd>Y</kbd> all soldiers · ' +
+    '<kbd>LB</kbd> idle builder · <kbd>RB</kbd> to your bases · <kbd>LT</kbd> and <kbd>RT</kbd> zoom · the right stick moves the map · the D-pad steps between the buttons · <kbd>B</kbd> back · Start brings up the menu.<br>' +
     'Switch controls in the menu or in the pause menu. On a tablet: drag with one finger to move the map.',
   // ---- free play setup
   'Velg ditt folk': 'Choose your people',
@@ -191,6 +193,15 @@ const EN = {
   'Du må bygge {b} først.': 'You must build {b} first.',
   'Avbryt bygging': 'Cancel building',
   'Avbryt': 'Cancel',
+  // ---- on a controller (js/pad.js)
+  'Velg': 'Choose',
+  'Velg (hold inne: flere)': 'Pick (hold: more)',
+  'Trykk': 'Press',
+  'Til kartet': 'To the map',
+  'Her': 'Here',
+  'Gå hit': 'Go here',
+  'Samlingspunkt': 'Rally point',
+  'Knappene': 'Buttons',
   'Klikk der nye enheter skal samles.': 'Click where new units should gather.',
   'Angrip': 'Attack',
   'Gå og slåss med alt på veien (Q, så klikk)': 'Go and fight everything on the way (Q, then click)',

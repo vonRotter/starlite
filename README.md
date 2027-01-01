@@ -46,6 +46,8 @@ There are two control styles. Switch between them with **Styring** in the main m
 
 **In both modes:** `W` `A` `S` `D`, the arrow keys, or the screen edges move the camera, and the mouse wheel zooms. `Space` jumps to your bases (press again to cycle through them), `F1` finds an idle worker, `F2` selects the whole army, and `Esc` (or `P`) opens the menu, after first letting go of anything being placed or aimed. On tablets, drag with one finger to move the map and tap the minimap to jump.
 
+**On a controller** (`js/pad.js`, in both control styles): the left stick moves a ring over the map and takes the map along at the edge, `A` picks (twice: all of that type on screen), and held down it sweeps up everybody the ring passes. `X` sends them there, and soldiers fight on the way; with a building picked it sets the rally point. `Y` picks the whole army (twice: looks at it), `LB` an idle worker, `RB` goes to your bases, `LT` and `RT` zoom, and the right stick moves the map. The D-pad steps between the buttons on the screen, where `A` presses and `B` goes back to the map. Start opens the menu. The hints and the words in the texts follow what is being used.
+
 **Building and expanding:**
 
 - Select a worker, press a building button, and click where it should stand. A see-through foundation appears, and the worker walks there and starts the construction. If the worker is lost, another one is sent.
@@ -183,6 +185,7 @@ js/audio.js       synthesised sound effects, music, read-aloud
 js/story.js       campaign missions, dialogue, free-play setup
 js/stars.js       the two goal stars of every mission, and what stars bring
 js/input.js       mouse, touch and keyboard
+js/pad.js         the controller
 js/hud.js         in-game HUD
 js/island.js      tells Couch Party Island which missions are won (only when opened from it)
 js/main.js        screens, dialogue, main loop

@@ -92,7 +92,7 @@ class HUD {
         if (o.type === 'custom' && pr && pr.left != null) parts.push(`<div class="timer">${fmtTime(pr.left)}</div>`);
         if (o.note) parts.push(`<div class="note">${o.note(g)}</div>`);
         if (o.type === 'survive') parts.push(`<div class="timer">${fmtTime(pr.left)}</div>`);
-        if (o.hint) parts.push(`<div class="hint">${o.hint}</div>`);
+        if (o.hint) parts.push(`<div class="hint">${padWords(o.hint)}</div>`);
       }
     }
     const stars = starsOf(g);
@@ -169,8 +169,8 @@ class HUD {
     const P = g.player;
     if (!sel.length) {
       el.innerHTML = this.input.mode && this.input.mode.type === 'build'
-        ? `<div class="tip">${TR('Klikk på bakken der <b>{b}</b> skal stå. Grønt betyr at det er plass.', { b: BUILDINGS[this.input.mode.what].name })}</div>`
-        : `<div class="tip">${TR('Klikk på noe for å velge det.<br>Dra en firkant rundt soldatene for å velge mange.')}</div>`;
+        ? `<div class="tip">${padWords(TR('Klikk på bakken der <b>{b}</b> skal stå. Grønt betyr at det er plass.', { b: BUILDINGS[this.input.mode.what].name }))}</div>`
+        : `<div class="tip">${padWords(TR('Klikk på noe for å velge det.<br>Dra en firkant rundt soldatene for å velge mange.'))}</div>`;
       return;
     }
     if (sel.length === 1) {
@@ -285,7 +285,7 @@ class HUD {
     if (inp.mode && inp.mode.type !== 'move' && inp.mode.type !== 'attack' && inp.mode.type !== 'paint' && inp.mode.type !== 'trick') {
       const txt = TR(inp.mode.type === 'build' ? 'Avbryt bygging' : 'Avbryt');
       list.push({ text: txt, key: 'Esc', fn: () => inp.setMode(null) });
-      if (inp.mode.type === 'rally') this.toastOnce(TR('Klikk der nye enheter skal samles.'));
+      if (inp.mode.type === 'rally') this.toastOnce(padWords(TR('Klikk der nye enheter skal samles.')));
     } else if (own.length && own[0].kind === 'unit') {
       if (own.some((u) => u.def.worker)) for (const type of T.f.builds) buildBtn(type);
       for (const id of [...new Set(own.filter((u) => u.def.trick).map((u) => u.def.trick.id))].sort((a, b) => (TRICKS[a].key > TRICKS[b].key ? -1 : 1))) {
@@ -359,8 +359,8 @@ class HUD {
       const cls = ['cmd', c.text ? 'text' : '', c.poor ? 'poor' : '', c.active ? 'active' : '', c.locked ? 'locked' : '', c.cls || ''].join(' ');
       const key = c.key ? `<span class="key">${c.key}</span>` : '';
       const lock = c.locked ? `<span class="lock">${c.done ? c.locked : TR('Trenger {b}', { b: c.locked })}</span>` : '';
-      if (c.text) return `<button class="${cls}" data-c="${i}" title="${c.title || ''}">${key}${c.text}</button>`;
-      return `<button class="${cls}" data-c="${i}" title="${c.title || ''}">${key}<span class="cost">${c.cost}</span><img src="${c.icon}" alt="">${c.label}${lock}${c.trick ? `<i class="load" data-t="${c.trick}"></i>` : ''}</button>`;
+      if (c.text) return `<button class="${cls}" data-c="${i}" data-n="${c.text}" title="${c.title || ''}">${key}${c.text}</button>`;
+      return `<button class="${cls}" data-c="${i}" data-n="${c.label}" title="${c.title || ''}">${key}<span class="cost">${c.cost}</span><img src="${c.icon}" alt="">${c.label}${lock}${c.trick ? `<i class="load" data-t="${c.trick}"></i>` : ''}</button>`;
     }).join('');
     this.el.cmds.innerHTML = html;
     this.el.cmds.querySelectorAll('[data-c]').forEach((btn) => btn.addEventListener('click', (e) => {

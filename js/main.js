@@ -58,6 +58,7 @@ const App = {
     });
     if (window.speechSynthesis) speechSynthesis.onvoiceschanged = () => {};
 
+    Pad.init();
     this.resize();
     this.startDemo();
     this.showMenu();
@@ -76,6 +77,7 @@ const App = {
   frame(ts) {
     const dt = Math.min(0.1, (ts - this.last) / 1000);
     this.last = ts;
+    Pad.update(dt);
     const g = this.game;
     if (g) {
       if (this.mode === 'demo' && g.time > 360 && !g.over) { this.startDemo(); return requestAnimationFrame((t) => this.frame(t)); }
@@ -226,6 +228,8 @@ const App = {
       <kbd>H</kbd> hold posisjon · <kbd>M</kbd> mal her · <kbd>Shift</kbd> legger ordre i kø · <kbd>Ctrl</kbd>+<kbd>1</kbd>–<kbd>9</kbd> lagrer gruppe, <kbd>1</kbd>–<kbd>9</kbd> velger den ·
       bokstaven på hver knapp er snarveien.<br>
       <b>Enkel styring:</b> klikk på bakken for å gå og slåss · høyreklikk går uten å slåss · <kbd>1</kbd>–<kbd>9</kbd> trykker knappene.<br>
+      <b>Kontroller:</b> venstre stikke flytter ringen · <kbd>A</kbd> velger, og holdt inne tar den med alle den går over · <kbd>X</kbd> sender dem dit, og de slåss på veien · <kbd>Y</kbd> alle soldater ·
+      <kbd>LB</kbd> ledig bygger · <kbd>RB</kbd> til basene · <kbd>LT</kbd> og <kbd>RT</kbd> zoomer · høyre stikke flytter kartet · styrekorset går mellom knappene · <kbd>B</kbd> tilbake · Start gir menyen.<br>
       Du bytter styring i menyen eller i pausen. På nettbrett: dra med én finger for å flytte kartet.`}</div></div>
       <div class="row-buttons"><button class="btn white" id="h-back">${TR('Tilbake')}</button></div>`);
     this.on('h-back', () => this.showMenu());
